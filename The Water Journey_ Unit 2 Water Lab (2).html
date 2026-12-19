@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>The Water Journey: Unit 2 Water Lab</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  * {
+    box-sizing: border-box;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  body {
+    margin: 0;
+    padding: 0;
+    background: radial-gradient(circle at 50% 0%, #0a2647 0%, #030711 75%);
+    color: #f8fafc;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  .mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+  #canvasWrapper {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: 560px;
+    border-radius: 1rem;
+    overflow: hidden;
+    border: 1.5px solid rgba(56, 189, 248, 0.35);
+    box-shadow: 0 24px 55px rgba(0, 0, 0, 0.72), inset 0 0 30px rgba(0, 0, 0, 0.45);
+    background: #030812;
+    position: relative;
+    touch-action: none;
+    user-select: none;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  button {
+    touch-action: manipulation;
+    transition: transform 0.12s ease, filter 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  }
+  button:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #0284c7, #38bdf8);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #f8fafc;
+    border: 3px solid #0284c7;
+    margin-top: -6px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  }
+</style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+<!-- Minimalist Top HUD Bar -->
+<header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/90 px-4 py-2.5">
+  <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-400 to-cyan-500 flex items-center justify-center text-slate-950 font-black text-xs shadow-lg shadow-sky-500/20">
+        H₂O
+      </div>
+      <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-sky-300">
+        The Water Journey: Unit 2 Lab
+      </h1>
+    </div>
+
+    <div class="flex items-center gap-2 text-xs sm:text-sm">
+      <span id="hudStage" class="mono px-3 py-1 rounded-full bg-slate-900 border border-slate-700 font-bold text-slate-100">Stage 1/4</span>
+      <span id="hudHearts" class="px-3 py-1 rounded-full bg-slate-900 border border-rose-500/40 font-bold text-rose-400 tracking-wider">♥♥♥</span>
+      <span id="hudScore" class="mono px-3 py-1 rounded-full bg-slate-900 border border-amber-500/40 font-bold text-amber-300">Score: 0</span>
+      <button onclick="resetLab()" class="px-3 py-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold">
+        ↺ Reset
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Main Focus Workspace: Retina 16:9 Canvas + Compact Bottom Action Dock -->
+<main class="max-w-5xl w-full mx-auto px-3 sm:px-4 py-3 flex flex-col gap-3 flex-1 justify-center">
+
+  <!-- Single High-DPI Retina Canvas Stage -->
+  <div id="canvasWrapper">
+    <canvas id="waterCanvas"></canvas>
+  </div>
+
+  <!-- Compact Bottom Action Dock (2-3 Sentence Prompt + Direct Controls) -->
+  <section class="rounded-2xl bg-slate-900/95 border border-slate-800 p-3.5 sm:p-4 shadow-2xl flex flex-col gap-3">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+      <div class="max-w-2xl">
+        <div id="taskHeader" class="text-[11px] uppercase tracking-wider font-black text-sky-400">
+          STAGE 1 OF 4 — STATES OF MATTER &amp; EVAPORATION
+        </div>
+        <p id="taskPrompt" class="text-xs sm:text-sm text-slate-100 font-medium leading-snug mt-0.5">
+          Apply heat to melt the ice cube and trigger evaporation below 100°C. Drag the circular Microscopic Lens over the beaker to inspect molecular motion, then answer the diagnostic check.
+        </p>
+      </div>
+      <div id="feedbackToast" class="text-xs font-semibold px-3 py-2 rounded-xl bg-slate-950 border border-cyan-500/40 text-cyan-200 shrink-0 max-w-full sm:max-w-xs">
+        Drag the Microscopic Lens over the beaker to inspect H₂O molecules.
+      </div>
+    </div>
+
+    <div id="controlsArea" class="flex flex-col gap-2"></div>
+  </section>
+
+</main>
+
+<script>
+const canvas = document.getElementById('waterCanvas');
+const ctx = canvas.getContext('2d');
+const LOGICAL_W = 960;
+const LOGICAL_H = 540; // Exact 16:9 aspect ratio
+
+function resizeRetinaCanvas() {
+  const wrap = document.getElementById('canvasWrapper');
+  if (!wrap) return;
+  const rect = wrap.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const w = Math.max(320, rect.width);
+  const h = Math.max(180, rect.height);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  ctx.setTransform(canvas.width / LOGICAL_W, 0, 0, canvas.height / LOGICAL_H, 0, 0);
+}
+window.addEventListener('resize', resizeRetinaCanvas);
+
+// Synthesized Web Audio feedback (no external audio URLs)
+let audioCtx = null;
+function playTone(freq, type = 'sine', duration = 0.13, gainVal = 0.06) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch (e) {}
+}
+
+// Simulation State
+const state = {
+  stage: 1,
+  score: 0,
+  shields: 3,
+
+  // Draggable Microscopic Lens position
+  lensX: 690,
+  lensY: 255,
+  isDragging: false,
+
+  // Stage 1: Heating, 0°C Latent Heat Plateau & Evaporation < 100°C
+  temp: -12,
+  melted: 0,      // 0..100%
+  evap: 0,        // 0..100%
+  burnerPulse: 0,
+  s1QuizDone: false,
+
+  // Stage 2: The Water Cycle
+  cooling: 0,     // 0..100%
+  cloudX: 190,    // 190..695
+  windPulse: 0,
+  rained: false,
+  s2QuizDone: false,
+
+  // Stage 3: Pollution & Dissolving vs. Melting
+  hasMud: false,
+  hasSalt: false,
+  hasBacteria: false,
+  s3QuizDone: false,
+
+  // Stage 4: Purification (~0.005 mm pores) & Conservation
+  sedimented: false,
+  filtered: false,
+  distilled: false,
+  conserveIdx: 0,
+  labComplete: false,
+
+  // Ambient visual particles
+  vapour: Array.from({ length: 30 }, (_, i) => ({
+    x: 380 + (i * 19) % 200,
+    y: 160 + (i * 23) % 140,
+    vy: -0.8 - (i % 4) * 0.25,
+    r: 2.5 + (i % 3) * 1.1,
+    phase: i * 0.65
+  })),
+  raindrops: Array.from({ length: 48 }, (_, i) => ({
+    x: 590 + (i * 17) % 190,
+    y: 155 + (i * 29) % 230,
+    vy: 5.0 + (i % 4) * 0.95,
+    len: 11 + (i % 3) * 4
+  })),
+  runoffDrops: Array.from({ length: 24 }, (_, i) => ({
+    t: i / 24,
+    speed: 0.0055 + (i % 4) * 0.0014
+  })),
+  pondParticles: Array.from({ length: 44 }, (_, i) => ({
+    x: 340 + (i * 47) % 560,
+    y: 355 + (i * 29) % 155,
+    vx: (i % 2 === 0 ? 1 : -1) * (0.35 + (i % 4) * 0.14),
+    vy: (i % 3 === 0 ? 1 : -1) * (0.25 + (i % 3) * 0.12),
+    phase: i * 0.7
+  }))
+};
+
+function setToast(html, mode = '') {
+  const toast = document.getElementById('feedbackToast');
+  toast.className = 'text-xs font-semibold px-3 py-2 rounded-xl border shrink-0 max-w-full sm:max-w-xs ';
+  if (mode === 'err') {
+    toast.className += 'bg-rose-950/85 border-rose-500 text-rose-100';
+  } else if (mode === 'ok') {
+    toast.className += 'bg-emerald-950/85 border-emerald-400 text-emerald-100';
+  } else {
+    toast.className += 'bg-slate-950 border-cyan-500/40 text-cyan-200';
+  }
+  toast.innerHTML = html;
+}
+
+function penalize(msg) {
+  playTone(170, 'sawtooth', 0.2, 0.08);
+  state.shields = Math.max(0, state.shields - 1);
+  state.score = Math.max(0, state.score - 5);
+  updateHUD();
+  setToast(msg, 'err');
+}
+
+function award(pts, msg) {
+  playTone(540, 'triangle', 0.15, 0.07);
+  state.score += pts;
+  updateHUD();
+  setToast(msg, 'ok');
+}
+
+function updateHUD() {
+  document.getElementById('hudStage').textContent = `Stage ${state.stage}/4`;
+  document.getElementById('hudHearts').textContent = '♥'.repeat(state.shields) + '♡'.repeat(3 - state.shields);
+  document.getElementById('hudScore').textContent = `Score: ${state.score}`;
+}
+
+function shuffle(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+// ============================================================================
+// 4-STAGE CURRICULUM CONTROLLER
+// ============================================================================
+function setStage(n) {
+  state.stage = n;
+  updateHUD();
+
+  if (n === 1) {
+    state.lensX = 480;
+    state.lensY = 275;
+    document.getElementById('taskHeader').textContent = 'STAGE 1 OF 4 — STATES OF MATTER & EVAPORATION';
+    document.getElementById('taskPrompt').textContent =
+      'Heat the ice cube past 0°C to melt it and observe evaporation below 100°C. Drag the Microscopic Lens over the beaker to inspect the hexagonal lattice breaking, then answer the check.';
+    setToast('Drag the Microscopic Lens over the beaker or heat the ice.');
+    renderStage1();
+  } else if (n === 2) {
+    state.lensX = 240;
+    state.lensY = 135;
+    document.getElementById('taskHeader').textContent = 'STAGE 2 OF 4 — THE WATER CYCLE';
+    document.getElementById('taskPrompt').textContent =
+      'Increase upper-air cooling to condense water vapour into droplets inside the Microscopic Lens, blow the cloud east over the mountains, and trigger rain. Then complete the cloud composition check.';
+    setToast('Cool upper air first to condense vapour into droplets.');
+    renderStage2();
+  } else if (n === 3) {
+    state.lensX = 630;
+    state.lensY = 415;
+    document.getElementById('taskHeader').textContent = 'STAGE 3 OF 4 — WATER POLLUTION & DISSOLVING';
+    document.getElementById('taskPrompt').textContent =
+      'Add insoluble mud (~0.015 mm), soluble salt, and bacteria (~0.001 mm) into the runoff pond. Inspect their sizes in the Microscopic Lens, then distinguish dissolving from melting.';
+    setToast('Add all 3 contaminants and inspect them with the lens.');
+    renderStage3();
+  } else if (n === 4) {
+    state.lensX = 480;
+    state.lensY = 245;
+    document.getElementById('taskHeader').textContent = 'STAGE 4 OF 4 — PURIFICATION & CONSERVATION';
+    document.getElementById('taskPrompt').textContent =
+      'Purify the water step-by-step and drag the Microscopic Lens over the filter paper (~0.005 mm pores) to see what passes into the filtrate. Complete distillation and the conservation check to finish.';
+    setToast('Run Sedimentation → Filtration → Distillation.');
+    renderStage4();
+  }
+}
+
+// ---------------- STAGE 1 ----------------
+function renderStage1() {
+  const ctrl = document.getElementById('controlsArea');
+  const ready = state.melted >= 100 && state.evap >= 40 && state.s1QuizDone;
+
+  ctrl.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap gap-2">
+        <button onclick="stepHeat(+6)" class="py-2 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-slate-950 font-extrabold text-xs sm:text-sm shadow">
+          🔥 Add Heat (+6°C / Melt)
+        </button>
+        <button onclick="stepHeat(-6)" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-300 font-bold text-xs sm:text-sm">
+          ❄️ Cool (-6°C)
+        </button>
+        <button onclick="snapLens(480, 275)" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-300 font-bold text-xs">
+          ◎ Focus Lens on Beaker
+        </button>
+      </div>
+      <button id="next1Btn" onclick="setStage(2)" ${ready ? '' : 'disabled'} class="py-2 px-4 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-400 text-slate-950 font-black text-xs sm:text-sm shadow">
+        Stage 2: Water Cycle →
+      </button>
+    </div>
+    <div class="text-xs font-bold text-cyan-300 mt-0.5">Diagnostic Check: When does evaporation occur?</div>
+    <div id="s1Choices" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+  `;
+
+  const wrap = document.getElementById('s1Choices');
+  shuffle([
+    {
+      label: 'Only when water reaches its boiling point of 100°C',
+      correct: false,
+      why: '100°C is the boiling point; liquid water evaporates at the surface well below 100°C.'
+    },
+    {
+      label: 'At the liquid surface at temperatures above 0°C, even well below 100°C',
+      correct: true,
+      why: 'Correct! Energetic surface molecules escape into the air as vapour below 100°C.'
+    },
+    {
+      label: 'Only inside solid ice before it melts at 0°C',
+      correct: false,
+      why: 'Solid ice molecules vibrate in fixed hexagonal positions until melting at 0°C.'
+    }
+  ]).forEach(opt => {
+    const b = document.createElement('button');
+    b.className = 'text-left p-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 hover:border-sky-400 text-xs text-slate-100 font-medium leading-snug';
+    b.textContent = opt.label;
+    b.onclick = () => {
+      if (opt.correct) {
+        state.s1QuizDone = true;
+        award(15, `Correct! ${opt.why}`);
+        renderStage1();
+      } else {
+        penalize(opt.why);
+      }
+    };
+    wrap.appendChild(b);
+  });
+}
+
+function stepHeat(delta) {
+  if (delta > 0) {
+    state.burnerPulse = 1.0;
+    if (state.temp < 0) {
+      state.temp = Math.min(0, state.temp + delta);
+      setToast(`Temp: ${state.temp}°C. Keep heating to reach the 0°C melting point.`);
+    } else if (state.melted < 100) {
+      state.melted = Math.min(100, state.melted + 34);
+      setToast(`At 0°C (Melting Point): Temperature stays constant at 0°C while ice melts (${Math.round(state.melted)}%).`);
+      if (state.melted >= 100) state.score += 10;
+    } else {
+      state.temp = Math.min(66, state.temp + delta);
+      state.evap = Math.min(100, state.evap + 25);
+      setToast(`Temp: ${state.temp}°C — Liquid water evaporating (${Math.round(state.evap)}%) well below 100°C!`);
+      if (state.evap >= 40) state.score += 10;
+    }
+  } else {
+    state.temp = Math.max(-15, state.temp + delta);
+    setToast(`Cooled to ${state.temp}°C.`);
+  }
+  playTone(420, 'sine', 0.08, 0.04);
+  updateHUD();
+  renderStage1();
+}
+
+// ---------------- STAGE 2 ----------------
+function renderStage2() {
+  const ctrl = document.getElementById('controlsArea');
+  const ready = state.cooling >= 75 && state.rained && state.s2QuizDone;
+
+  ctrl.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex items-center gap-2 bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5">
+          <span class="text-xs font-bold text-slate-200">Upper Cooling:</span>
+          <input type="range" min="0" max="100" value="${state.cooling}" oninput="adjustCooling(this.value)" class="w-24 sm:w-32">
+          <span id="coolVal" class="mono text-xs font-bold text-cyan-300 w-9">${state.cooling}%</span>
+        </div>
+        <button onclick="blowWind()" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-200 font-bold text-xs">
+          💨 Blow Wind East
+        </button>
+        <button onclick="triggerRain()" class="py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs">
+          🌧️ Trigger Rain
+        </button>
+      </div>
+      <button id="next2Btn" onclick="setStage(3)" ${ready ? '' : 'disabled'} class="py-2 px-4 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-400 text-slate-950 font-black text-xs sm:text-sm shadow">
+        Stage 3: Runoff &amp; Pollution →
+      </button>
+    </div>
+    <div class="text-xs font-bold text-cyan-300 mt-0.5">Diagnostic Check: What makes up a visible cloud?</div>
+    <div id="s2Choices" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+  `;
+
+  const wrap = document.getElementById('s2Choices');
+  shuffle([
+    {
+      label: 'Invisible water vapour (gas) expanding upward',
+      correct: false,
+      why: 'Water vapour is an invisible gas; clouds form when cooled vapour condenses into liquid droplets.'
+    },
+    {
+      label: 'Millions of tiny liquid water droplets formed when cooled vapour condenses',
+      correct: true,
+      why: 'Spot on! Cooling causes invisible water vapour to condense into tiny liquid water droplets.'
+    },
+    {
+      label: 'White smoke trapped beneath mountain peaks',
+      correct: false,
+      why: 'Clouds consist of condensed liquid water droplets (or ice crystals), not smoke.'
+    }
+  ]).forEach(opt => {
+    const b = document.createElement('button');
+    b.className = 'text-left p-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 hover:border-sky-400 text-xs text-slate-100 font-medium leading-snug';
+    b.textContent = opt.label;
+    b.onclick = () => {
+      if (opt.correct) {
+        state.s2QuizDone = true;
+        award(15, `Correct! ${opt.why}`);
+        renderStage2();
+      } else {
+        penalize(opt.why);
+      }
+    };
+    wrap.appendChild(b);
+  });
+}
+
+function adjustCooling(val) {
+  state.cooling = Number(val);
+  const el = document.getElementById('coolVal');
+  if (el) el.textContent = state.cooling + '%';
+  state.lensX = state.cloudX;
+  state.lensY = 135;
+  if (state.cooling >= 75) {
+    setToast('Vapour condensed into liquid water droplets! Now blow wind east.');
+  }
+  const btn = document.getElementById('next2Btn');
+  if (btn) btn.disabled = !(state.cooling >= 75 && state.rained && state.s2QuizDone);
+}
+
+function blowWind() {
+  if (state.cooling < 50) {
+    penalize('Cool the upper air first so water vapour condenses into cloud droplets.');
+    return;
+  }
+  state.cloudX = Math.min(685, state.cloudX + 165);
+  state.lensX = state.cloudX;
+  state.lensY = 135;
+  state.windPulse = 1.0;
+  playTone(380, 'sine', 0.14, 0.05);
+  setToast('Wind carried the cloud over the mountain ridge. Trigger rain!');
+}
+
+function triggerRain() {
+  if (state.cooling < 75 || state.cloudX < 620) {
+    penalize('Cool air to at least 75% and blow the cloud over the mountain peak first.');
+    return;
+  }
+  if (!state.rained) {
+    state.rained = true;
+    award(15, 'Precipitation! Heavy water droplets fall as rain onto the mountain.');
+    renderStage2();
+  }
+}
+
+// ---------------- STAGE 3 ----------------
+function renderStage3() {
+  const ctrl = document.getElementById('controlsArea');
+  const ready = state.hasMud && state.hasSalt && state.hasBacteria && state.s3QuizDone;
+
+  ctrl.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap gap-2">
+        <button onclick="addContaminant('mud')" class="py-2 px-3 rounded-xl bg-amber-700/85 hover:bg-amber-600 border border-amber-500/40 text-white font-bold text-xs">
+          🪨 Add Mud (~0.015 mm)
+        </button>
+        <button onclick="addContaminant('salt')" class="py-2 px-3 rounded-xl bg-sky-700/85 hover:bg-sky-600 border border-sky-400/40 text-white font-bold text-xs">
+          🧂 Stir In Salt
+        </button>
+        <button onclick="addContaminant('bact')" class="py-2 px-3 rounded-xl bg-rose-800/85 hover:bg-rose-700 border border-rose-500/40 text-white font-bold text-xs">
+          🦠 Add Bacteria (~0.001 mm)
+        </button>
+      </div>
+      <button id="next3Btn" onclick="setStage(4)" ${ready ? '' : 'disabled'} class="py-2 px-4 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-400 text-slate-950 font-black text-xs sm:text-sm shadow">
+        Stage 4: Purification Lab →
+      </button>
+    </div>
+    <div class="text-xs font-bold text-cyan-300 mt-0.5">Diagnostic Check: When salt disappears in water, what occurred?</div>
+    <div id="s3Choices" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+  `;
+
+  const wrap = document.getElementById('s3Choices');
+  shuffle([
+    {
+      label: 'Melting — heat from the pond melted the solid salt crystals',
+      correct: false,
+      why: 'Melting changes a single solid to liquid via heat alone; salt in water undergoes dissolving.'
+    },
+    {
+      label: 'Dissolving — soluble salt ions dispersed evenly among water solvent molecules',
+      correct: true,
+      why: 'Accurate! Salt (solute) dissolves in water (solvent) to form a uniform solution.'
+    },
+    {
+      label: 'Evaporation — salt escaped into the air as an invisible gas',
+      correct: false,
+      why: 'Salt remains dissolved in the water rather than evaporating into the air.'
+    }
+  ]).forEach(opt => {
+    const b = document.createElement('button');
+    b.className = 'text-left p-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 hover:border-sky-400 text-xs text-slate-100 font-medium leading-snug';
+    b.textContent = opt.label;
+    b.onclick = () => {
+      if (opt.correct) {
+        state.s3QuizDone = true;
+        award(15, `Correct! ${opt.why}`);
+        renderStage3();
+      } else {
+        penalize(opt.why);
+      }
+    };
+    wrap.appendChild(b);
+  });
+}
+
+function addContaminant(type) {
+  state.lensX = 630;
+  state.lensY = 415;
+  if (type === 'mud' && !state.hasMud) {
+    state.hasMud = true;
+    award(8, 'Insoluble mud (~0.015 mm) added — larger than ~0.005 mm filter pores.');
+  } else if (type === 'salt' && !state.hasSalt) {
+    state.hasSalt = true;
+    award(8, 'Soluble salt dissolved into dispersed ions between water molecules.');
+  } else if (type === 'bact' && !state.hasBacteria) {
+    state.hasBacteria = true;
+    award(8, 'Bacteria (~0.001 mm) added — smaller than ~0.005 mm filter pores!');
+  }
+  renderStage3();
+}
+
+// ---------------- STAGE 4 ----------------
+const CONSERVE_QS = [
+  {
+    q: 'Final Check 1/2: Why must we conserve water even though the water cycle exists?',
+    choices: [
+      { label: 'Accessible liquid freshwater is <1% of Earth’s water and purification takes energy', ok: true, why: 'Every drop of clean water requires energy and multi-stage purification.' },
+      { label: 'Once filtered once, water can never become polluted again', ok: false, why: 'Water is continuously exposed to runoff and human pollution.' },
+      { label: 'Evaporation permanently destroys water molecules', ok: false, why: 'Evaporation changes liquid water to vapour; conservation protects scarce clean supplies.' }
+    ]
+  },
+  {
+    q: 'Final Check 2/2: Which daily habit best conserves treated household water?',
+    choices: [
+      { label: 'Turn off the tap while brushing teeth and reuse clean vegetable-rinse water for plants', ok: true, why: 'Turning off a running tap saves ~6 litres per minute and reusing rinse water cuts waste.' },
+      { label: 'Leave the tap running at full blast while brushing', ok: false, why: 'Leaving taps running wastes clean treated freshwater unnecessarily.' },
+      { label: 'Add detergent to rinse water before pouring it onto garden soil', ok: false, why: 'Detergent pollutes soil and harms plants.' }
+    ]
+  }
+];
+
+function renderStage4() {
+  const ctrl = document.getElementById('controlsArea');
+
+  if (!state.distilled) {
+    ctrl.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="runPurify('sed')" class="py-2 px-3 rounded-xl ${state.sedimented ? 'bg-emerald-900/70 border-emerald-400 text-emerald-200' : 'bg-slate-800 border-slate-600 text-white'} border font-bold text-xs">
+            1. Sedimentation
+          </button>
+          <button onclick="runPurify('filt')" class="py-2 px-3 rounded-xl ${state.filtered ? 'bg-emerald-900/70 border-emerald-400 text-emerald-200' : 'bg-sky-700 hover:bg-sky-600 text-white'} border border-transparent font-bold text-xs">
+            2. Filtration (~0.005 mm)
+          </button>
+          <button onclick="runPurify('drink')" class="py-2 px-3 rounded-xl bg-rose-800 hover:bg-rose-700 text-white font-bold text-xs">
+            🥤 Drink Filtrate
+          </button>
+          <button onclick="runPurify('dist')" class="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs">
+            3. Distillation
+          </button>
+        </div>
+        <button onclick="snapLens(480, 245)" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-300 font-bold text-xs">
+          ◎ Inspect Filter Pores (~0.005 mm)
+        </button>
+      </div>
+    `;
+  } else if (!state.labComplete) {
+    const item = CONSERVE_QS[state.conserveIdx];
+    ctrl.innerHTML = `
+      <div class="text-xs font-bold text-emerald-300">${item.q}</div>
+      <div id="s4Choices" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+    `;
+    const wrap = document.getElementById('s4Choices');
+    shuffle(item.choices).forEach(opt => {
+      const b = document.createElement('button');
+      b.className = 'text-left p-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 hover:border-emerald-400 text-xs text-slate-100 font-medium leading-snug';
+      b.textContent = opt.label;
+      b.onclick = () => {
+        if (opt.ok) {
+          if (state.conserveIdx + 1 < CONSERVE_QS.length) {
+            state.conserveIdx++;
+            award(15, `Well done! ${opt.why}`);
+          } else {
+            state.labComplete = true;
+            award(20, `Lab Mastered! ${opt.why}`);
+          }
+          renderStage4();
+        } else {
+          penalize(opt.why);
+        }
+      };
+      wrap.appendChild(b);
+    });
+  } else {
+    ctrl.innerHTML = `
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-sky-900/95 to-teal-900/95 border border-cyan-300 p-3">
+        <div class="text-xs text-sky-100 leading-relaxed">
+          <strong class="text-white text-sm">💧 Unit 2 Water Lab Complete!</strong> You mastered evaporation below 100°C, cloud condensation, dissolving vs. melting, ~0.005 mm filter paper pores, distillation, and water conservation.<br>
+          Final Score: <strong class="text-amber-300">${state.score} pts</strong> (${state.shields}/3 ♥)
+        </div>
+        <button onclick="resetLab()" class="w-full sm:w-auto py-2.5 px-4 rounded-xl bg-slate-950 hover:bg-slate-800 border border-cyan-300 text-cyan-200 font-bold text-xs shrink-0">
+          🔄 Play Again
+        </button>
+      </div>
+    `;
+  }
+}
+
+function runPurify(step) {
+  if (step === 'sed') {
+    if (!state.sedimented) {
+      state.sedimented = true;
+      award(10, 'Sedimentation complete: Heavy mud settled to the bottom.');
+    }
+  } else if (step === 'filt') {
+    if (!state.sedimented) {
+      penalize('Run Sedimentation first to settle heavy mud before filtering.');
+      return;
+    }
+    if (!state.filtered) {
+      state.filtered = true;
+      state.lensX = 480;
+      state.lensY = 245;
+      award(15, 'Filtration complete: Inspect the ~0.005 mm pores—residue is trapped, while 0.001 mm bacteria and salt enter the filtrate!');
+    }
+  } else if (step === 'drink') {
+    penalize('Unsafe! Clear filtrate still contains dissolved salt and ~0.001 mm bacteria that passed through the ~0.005 mm filter pores.');
+    return;
+  } else if (step === 'dist') {
+    if (!state.filtered) {
+      penalize('Complete Sedimentation and Filtration before Distillation.');
+      return;
+    }
+    if (!state.distilled) {
+      state.distilled = true;
+      award(20, 'Distillation complete! Pure distillate obtained. Complete the 2 conservation checks below.');
+    }
+  }
+  renderStage4();
+}
+
+function snapLens(x, y) {
+  state.lensX = x;
+  state.lensY = y;
+  playTone(620, 'sine', 0.1, 0.05);
+}
+
+function resetLab() {
+  state.stage = 1;
+  state.score = 0;
+  state.shields = 3;
+  state.temp = -12;
+  state.melted = 0;
+  state.evap = 0;
+  state.s1QuizDone = false;
+  state.cooling = 0;
+  state.cloudX = 190;
+  state.rained = false;
+  state.s2QuizDone = false;
+  state.hasMud = false;
+  state.hasSalt = false;
+  state.hasBacteria = false;
+  state.s3QuizDone = false;
+  state.sedimented = false;
+  state.filtered = false;
+  state.distilled = false;
+  state.conserveIdx = 0;
+  state.labComplete = false;
+  setStage(1);
+}
+
+// ============================================================================
+// DRAGGABLE MICROSCOPIC LENS POINTER & TOUCH HANDLERS
+// ============================================================================
+function clientToCanvas(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((clientX - rect.left) / rect.width) * LOGICAL_W,
+    y: ((clientY - rect.top) / rect.height) * LOGICAL_H
+  };
+}
+
+canvas.addEventListener('mousedown', e => {
+  const pt = clientToCanvas(e.clientX, e.clientY);
+  state.isDragging = true;
+  state.lensX = Math.max(105, Math.min(855, pt.x));
+  state.lensY = Math.max(105, Math.min(435, pt.y));
+});
+window.addEventListener('mousemove', e => {
+  if (!state.isDragging) return;
+  const pt = clientToCanvas(e.clientX, e.clientY);
+  state.lensX = Math.max(105, Math.min(855, pt.x));
+  state.lensY = Math.max(105, Math.min(435, pt.y));
+});
+window.addEventListener('mouseup', () => { state.isDragging = false; });
+
+canvas.addEventListener('touchstart', e => {
+  if (e.touches.length === 0) return;
+  e.preventDefault();
+  const pt = clientToCanvas(e.touches[0].clientX, e.touches[0].clientY);
+  state.isDragging = true;
+  state.lensX = Math.max(105, Math.min(855, pt.x));
+  state.lensY = Math.max(105, Math.min(435, pt.y));
+}, { passive: false });
+
+canvas.addEventListener('touchmove', e => {
+  if (!state.isDragging || e.touches.length === 0) return;
+  e.preventDefault();
+  const pt = clientToCanvas(e.touches[0].clientX, e.touches[0].clientY);
+  state.lensX = Math.max(105, Math.min(855, pt.x));
+  state.lensY = Math.max(105, Math.min(435, pt.y));
+}, { passive: false });
+
+canvas.addEventListener('touchend', () => { state.isDragging = false; });
+
+// ============================================================================
+// HIGH-DETAIL PROCEDURAL CANVAS RENDERER + CLIPPED MICROSCOPIC LENS
+// ============================================================================
+
+function drawMicroscopicLensRim(label) {
+  ctx.save();
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.arc(state.lensX, state.lensY, 102, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Subtle crosshairs
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(state.lensX - 96, state.lensY);
+  ctx.lineTo(state.lensX + 96, state.lensY);
+  ctx.moveTo(state.lensX, state.lensY - 96);
+  ctx.lineTo(state.lensX, state.lensY + 96);
+  ctx.stroke();
+
+  // Badge label
+  ctx.fillStyle = '#082f49';
+  ctx.beginPath();
+  ctx.roundRect(state.lensX - 78, state.lensY - 120, 156, 22, 8);
+  ctx.fill();
+  ctx.fillStyle = '#7dd3fc';
+  ctx.font = '800 10.5px Inter, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, state.lensX, state.lensY - 105);
+  ctx.restore();
+}
+
+function drawStage1(now) {
+  const bg = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+  bg.addColorStop(0, '#061124');
+  bg.addColorStop(1, '#0b2244');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+  if (state.burnerPulse > 0) state.burnerPulse = Math.max(0, state.burnerPulse - 0.025);
+
+  // Lab Bench & Tripod
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 475, LOGICAL_W, 65);
+
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(395, 385);
+  ctx.lineTo(375, 475);
+  ctx.moveTo(565, 385);
+  ctx.lineTo(585, 475);
+  ctx.stroke();
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(380, 378, 200, 8);
+
+  // Bunsen Burner & Animated Flame
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(450, 462, 60, 13);
+  ctx.fillStyle = '#64748b';
+  ctx.fillRect(472, 420, 16, 42);
+
+  if (state.temp > -12 || state.burnerPulse > 0) {
+    const flameH = 28 + state.burnerPulse * 20 + Math.sin(now * 0.025) * 4;
+    const fg = ctx.createRadialGradient(480, 412, 2, 480, 405, flameH);
+    fg.addColorStop(0, 'rgba(56, 189, 248, 0.95)');
+    fg.addColorStop(0.55, 'rgba(249, 115, 22, 0.85)');
+    fg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.moveTo(464, 420);
+    ctx.quadraticCurveTo(480, 420 - flameH * 1.45, 496, 420);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Borosilicate Beaker
+  const bx = 390, by = 160, bw = 180, bh = 216;
+  const waterH = (state.melted / 100) * 140;
+  if (waterH > 0) {
+    const wg = ctx.createLinearGradient(0, by + bh - waterH, 0, by + bh);
+    wg.addColorStop(0, 'rgba(56, 189, 248, 0.65)');
+    wg.addColorStop(1, 'rgba(2, 132, 199, 0.9)');
+    ctx.fillStyle = wg;
+    ctx.beginPath();
+    ctx.roundRect(bx + 3, by + bh - waterH, bw - 6, waterH - 2, [0, 0, 12, 12]);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(bx + 4, by + bh - waterH);
+    ctx.lineTo(bx + bw - 4, by + bh - waterH);
+    ctx.stroke();
+  }
+
+  // Crystalline Ice Cube
+  const iceScale = 1 - state.melted / 100;
+  if (iceScale > 0.02) {
+    const iw = 112 * (0.45 + 0.55 * iceScale);
+    const ih = 104 * iceScale;
+    const ix = bx + (bw - iw) / 2;
+    const iy = by + bh - ih - 4;
+
+    const ig = ctx.createLinearGradient(ix, iy, ix + iw, iy + ih);
+    ig.addColorStop(0, 'rgba(224, 242, 254, 0.95)');
+    ig.addColorStop(0.55, 'rgba(125, 211, 252, 0.82)');
+    ig.addColorStop(1, 'rgba(56, 189, 248, 0.92)');
+    ctx.fillStyle = ig;
+    ctx.beginPath();
+    ctx.roundRect(ix, iy, iw, ih, 12);
+    ctx.fill();
+    ctx.strokeStyle = '#f0f9ff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (ih > 26) {
+      ctx.fillStyle = '#0c4a6e';
+      ctx.font = '800 13px Inter, sans-serif';
+      ctx.fillText('SOLID ICE', ix + iw / 2 - 33, iy + ih / 2 + 5);
+    }
+  }
+
+  // Glass Beaker Outline & Reflection
+  ctx.strokeStyle = 'rgba(226, 232, 240, 0.88)';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(bx - 8, by);
+  ctx.lineTo(bx, by + 12);
+  ctx.lineTo(bx, by + bh - 14);
+  ctx.quadraticCurveTo(bx, by + bh, bx + 14, by + bh);
+  ctx.lineTo(bx + bw - 14, by + bh);
+  ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw, by + bh - 14);
+  ctx.lineTo(bx + bw, by);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.fillRect(bx + 12, by + 16, 8, bh - 38);
+
+  // Rising Vapour Molecules
+  if (state.evap > 0) {
+    const count = Math.max(5, Math.floor((state.evap / 100) * state.vapour.length));
+    for (let i = 0; i < count; i++) {
+      const p = state.vapour[i];
+      p.y += p.vy * (0.85 + Math.max(0, state.temp) / 45);
+      if (p.y < 60) p.y = by + bh - waterH - 8;
+      const sx = bx + 26 + ((i * 31) % (bw - 52)) + Math.sin(now * 0.004 + p.phase) * 8;
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+      ctx.beginPath();
+      ctx.arc(sx, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Large Lab Thermometer
+  const tx = 290, ty = 135, tw = 20, th = 245;
+  ctx.fillStyle = '#0f172a';
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(tx, ty, tw, th, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = state.temp > 0 ? '#f97316' : '#38bdf8';
+  ctx.beginPath();
+  ctx.arc(tx + tw / 2, ty + th + 8, 16, 0, Math.PI * 2);
+  ctx.fill();
+
+  const frac = Math.max(0.06, Math.min(1, (state.temp + 20) / 125));
+  const colH = (th - 14) * frac;
+  ctx.fillRect(tx + 6, ty + th - colH, tw - 12, colH + 5);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '800 15px JetBrains Mono, monospace';
+  ctx.fillText(`${Math.round(state.temp)}°C`, tx - 58, ty + th - colH + 5);
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 11px JetBrains Mono, monospace';
+  ctx.fillText('0°C (Melt)', tx - 72, ty + th - (th - 14) * (20 / 125) + 4);
+  ctx.fillText('100°C (Boil)', tx - 84, ty + th - (th - 14) * (120 / 125) + 4);
+
+  // Clipped Circular Microscopic Lens: Hexagonal Ice Lattice vs Mobile Liquid Molecules
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(state.lensX, state.lensY, 102, 0, Math.PI * 2);
+  ctx.clip();
+
+  ctx.fillStyle = '#041424';
+  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+  const latticeIntact = 1 - state.melted / 100;
+  const amp = latticeIntact > 0.1
+    ? 1.5 + (1 - latticeIntact) * 9
+    : 11 + (Math.max(0, state.temp) / 66) * 14;
+
+  const nodes = [];
+  for (let r = -2; r <= 2; r++) {
+    for (let c = -2; c <= 2; c++) {
+      const mx = state.lensX + c * 42 + (r % 2) * 18 + Math.sin(now * 0.005 + r * 1.7 + c * 2.3) * amp;
+      const my = state.lensY + r * 42 + Math.cos(now * 0.0045 + r * 2.1 + c * 1.3) * amp;
+      nodes.push({ x: mx, y: my });
+    }
+  }
+
+  if (latticeIntact > 0.15) {
+    ctx.strokeStyle = `rgba(186, 230, 253, ${latticeIntact * 0.6})`;
+    ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        if (Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y) < 54) {
+          ctx.beginPath();
+          ctx.moveTo(nodes[i].x, nodes[i].y);
+          ctx.lineTo(nodes[j].x, nodes[j].y);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.setLineDash([]);
+  }
+
+  nodes.forEach(p => {
+    ctx.fillStyle = state.temp < 0 ? '#0284c7' : '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(p.x - 6, p.y - 5, 3.5, 0, Math.PI * 2);
+    ctx.arc(p.x + 6, p.y - 5, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  ctx.restore();
+  drawMicroscopicLensRim('MOLECULAR LENS');
+}
+
+function drawStage2(now) {
+  if (state.windPulse > 0) state.windPulse = Math.max(0, state.windPulse - 0.02);
+
+  // Atmospheric Sky Gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, 440);
+  sky.addColorStop(0, '#061838');
+  sky.addColorStop(0.55, '#0c3b6e');
+  sky.addColorStop(1, '#38bdf8');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+  // Glowing Sun
+  const sunGlow = ctx.createRadialGradient(115, 95, 10, 115, 95, 65);
+  sunGlow.addColorStop(0, '#fef08a');
+  sunGlow.addColorStop(0.5, 'rgba(250, 204, 21, 0.55)');
+  sunGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  ctx.fillStyle = sunGlow;
+  ctx.beginPath();
+  ctx.arc(115, 95, 65, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.arc(115, 95, 28, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Layered Mountains with Snow Cap
+  ctx.fillStyle = '#1e3a5f';
+  ctx.beginPath();
+  ctx.moveTo(430, 455);
+  ctx.lineTo(585, 250);
+  ctx.lineTo(745, 455);
+  ctx.closePath();
+  ctx.fill();
+
+  const mtn = ctx.createLinearGradient(0, 210, 0, 465);
+  mtn.addColorStop(0, '#475569');
+  mtn.addColorStop(0.6, '#1e293b');
+  mtn.addColorStop(1, '#0f172a');
+  ctx.fillStyle = mtn;
+  ctx.beginPath();
+  ctx.moveTo(490, 465);
+  ctx.lineTo(685, 210);
+  ctx.lineTo(890, 465);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  ctx.moveTo(685, 210);
+  ctx.lineTo(645, 265);
+  ctx.lineTo(668, 256);
+  ctx.lineTo(686, 270);
+  ctx.lineTo(705, 255);
+  ctx.lineTo(725, 265);
+  ctx.closePath();
+  ctx.fill();
+
+  // Sea & Coastal Land
+  ctx.fillStyle = '#065f46';
+  ctx.beginPath();
+  ctx.moveTo(440, 465);
+  ctx.quadraticCurveTo(640, 425, LOGICAL_W, 455);
+  ctx.lineTo(LOGICAL_W, LOGICAL_H);
+  ctx.lineTo(440, LOGICAL_H);
+  ctx.closePath();
+  ctx.fill();
+
+  const sea = ctx.createLinearGradient(0, 435, 0, LOGICAL_H);
+  sea.addColorStop(0, '#0284c7');
+  sea.addColorStop(1, '#0369a1');
+  ctx.fillStyle = sea;
+  ctx.fillRect(0, 438, 480, 102);
+
+  // Rising evaporation arrows
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+  ctx.lineWidth = 2.5;
+  for (let a = 0; a < 4; a++) {
+    const ax = 90 + a * 85;
+    const ay = 415 - ((now * 0.045 + a * 35) % 130);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(ax, ay - 26);
+    ctx.lineTo(ax - 5, ay - 19);
+    ctx.moveTo(ax, ay - 26);
+    ctx.lineTo(ax + 5, ay - 19);
+    ctx.stroke();
+  }
+
+  // Wind streamlines
+  if (state.windPulse > 0 || state.cloudX > 240) {
+    ctx.strokeStyle = `rgba(224, 242, 254, ${0.22 + state.windPulse * 0.45})`;
+    ctx.lineWidth = 2.5;
+    for (let w = 0; w < 3; w++) {
+      const wy = 110 + w * 26;
+      const wx = 220 + ((now * 0.18 + w * 85) % 340);
+      ctx.beginPath();
+      ctx.moveTo(wx, wy);
+      ctx.lineTo(wx + 65, wy);
+      ctx.stroke();
+    }
+  }
+
+  // Volumetric Cloud
+  const alpha = Math.max(0.28, 0.25 + (state.cooling / 100) * 0.72);
+  const cx = state.cloudX, cy = 135;
+  const cg = ctx.createLinearGradient(0, cy - 42, 0, cy + 36);
+  cg.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+  cg.addColorStop(1, `rgba(148, 163, 184, ${alpha})`);
+  ctx.fillStyle = cg;
+  ctx.beginPath();
+  ctx.arc(cx - 38, cy + 8, 30, 0, Math.PI * 2);
+  ctx.arc(cx, cy - 10, 40, 0, Math.PI * 2);
+  ctx.arc(cx + 38, cy - 4, 34, 0, Math.PI * 2);
+  ctx.arc(cx + 68, cy + 12, 26, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Falling Rain
+  if (state.rained) {
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 2.2;
+    state.raindrops.forEach((d, idx) => {
+      d.y += d.vy;
+      if (d.y > 430) d.y = 175;
+      const rx = Math.max(560, cx - 35) + (idx * 17) % 135;
+      ctx.beginPath();
+      ctx.moveTo(rx, d.y);
+      ctx.lineTo(rx - 4, d.y + d.len);
+      ctx.stroke();
+    });
+  }
+
+  // Clipped Circular Microscopic Lens: Vapour Condensing into Liquid Water Droplets
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(state.lensX, state.lensY, 102, 0, Math.PI * 2);
+  ctx.clip();
+
+  ctx.fillStyle = '#041629';
+  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+  const cluster = state.cooling / 100;
+  for (let i = 0; i < 20; i++) {
+    const ang = (i / 20) * Math.PI * 2 + now * 0.0008;
+    const rad = (1 - cluster * 0.65) * (25 + (i % 4) * 18);
+    const dx = state.lensX + Math.cos(ang) * rad;
+    const dy = state.lensY + Math.sin(ang) * rad;
+    const dropR = 3 + cluster * 8.5;
+
+    ctx.fillStyle = cluster >= 0.7 ? '#38bdf8' : 'rgba(224, 242, 254, 0.55)';
+    ctx.beginPath();
+    ctx.arc(dx, dy, dropR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  drawMicroscopicLensRim('DROPLET LENS');
+}
+
+function drawStage3(now) {
+  const sky = ctx.createLinearGradient(0, 0, 0, 360);
+  sky.addColorStop(0, '#091e3a');
+  sky.addColorStop(1, '#1e3a5f');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+  // Hillside Cross-Section
+  const soil = ctx.createLinearGradient(0, 140, 0, LOGICAL_H);
+  soil.addColorStop(0, '#78350f');
+  soil.addColorStop(0.55, '#451a03');
+  soil.addColorStop(1, '#1c1917');
+  ctx.fillStyle = soil;
+  ctx.beginPath();
+  ctx.moveTo(0, 140);
+  ctx.lineTo(310, 345);
+  ctx.lineTo(LOGICAL_W, 345);
+  ctx.lineTo(LOGICAL_W, LOGICAL_H);
+  ctx.lineTo(0, LOGICAL_H);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = '#16a34a';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(0, 138);
+  ctx.lineTo(310, 343);
+  ctx.stroke();
+
+  // Runoff Stream
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.moveTo(25, 152);
+  ctx.lineTo(312, 342);
+  ctx.stroke();
+
+  state.runoffDrops.forEach((rd, idx) => {
+    rd.t = (rd.t + rd.speed) % 1;
+    const rx = 25 + rd.t * 287;
+    const ry = 152 + rd.t * 190;
+    ctx.fillStyle = idx % 3 === 0 ? '#d97706' : '#bae6fd';
+    ctx.beginPath();
+    ctx.arc(rx, ry - 4, idx % 3 === 0 ? 4 : 3, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Pond Water Body
+  let pTop = 'rgba(14, 165, 233, 0.85)';
+  let pBot = 'rgba(3, 105, 161, 0.96)';
+  if (state.hasMud && state.hasBacteria) {
+    pTop = 'rgba(146, 64, 14, 0.9)';
+    pBot = 'rgba(69, 26, 3, 0.98)';
+  } else if (state.hasMud) {
+    pTop = 'rgba(180, 83, 9, 0.88)';
+    pBot = 'rgba(120, 53, 15, 0.96)';
+  } else if (state.hasBacteria) {
+    pTop = 'rgba(13, 148, 136, 0.88)';
+    pBot = 'rgba(17, 94, 89, 0.96)';
+  }
+
+  const pg = ctx.createLinearGradient(0, 342, 0, LOGICAL_H);
+  pg.addColorStop(0, pTop);
+  pg.addColorStop(1, pBot);
+  ctx.fillStyle = pg;
+  ctx.fillRect(300, 342, 660, 198);
+
+  // Clipped Circular Microscopic Lens: Mud (~0.015 mm), Bacteria (~0.001 mm) & Dissolved Salt Ions
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(state.lensX, state.lensY, 102, 0, Math.PI * 2);
+  ctx.clip();
+
+  ctx.fillStyle = '#05192d';
+  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+  state.pondParticles.forEach((pt, idx) => {
+    pt.x += pt.vx;
+    pt.y += pt.vy;
+    if (pt.x < 310 || pt.x > 940) pt.vx *= -1;
+    if (pt.y < 345 || pt.y > 525) pt.vy *= -1;
+
+    if (idx < 10 && state.hasMud) {
+      ctx.fillStyle = '#b45309';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (idx >= 10 && idx < 24 && state.hasBacteria) {
+      ctx.save();
+      ctx.translate(pt.x, pt.y);
+      ctx.rotate(Math.sin(now * 0.003 + pt.phase));
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.roundRect(-8, -3.5, 16, 7, 3.5);
+      ctx.fill();
+      ctx.strokeStyle = '#fda4af';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-8, 0);
+      ctx.quadraticCurveTo(-14, Math.sin(now * 0.015 + pt.phase) * 5, -18, 0);
+      ctx.stroke();
+      ctx.restore();
+    } else if (idx >= 24 && state.hasSalt) {
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+
+  ctx.restore();
+  drawMicroscopicLensRim('IMPURITY LENS (~0.005 mm)');
+}
+
+function drawStage4(now) {
+  const bg = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+  bg.addColorStop(0, '#071326');
+  bg.addColorStop(1, '#0c2342');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+  // Filter Funnel & Receiving Beaker
+  const cx = 480;
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx - 82, 110);
+  ctx.lineTo(cx - 12, 225);
+  ctx.lineTo(cx - 12, 265);
+  ctx.moveTo(cx + 82, 110);
+  ctx.lineTo(cx + 12, 225);
+  ctx.lineTo(cx + 12, 265);
+  ctx.stroke();
+
+  // Filter Paper Cone
+  ctx.strokeStyle = '#fef08a';
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath();
+  ctx.moveTo(cx - 70, 118);
+  ctx.lineTo(cx, 220);
+  ctx.lineTo(cx + 70, 118);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (state.filtered) {
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath();
+    ctx.moveTo(cx - 38, 168);
+    ctx.lineTo(cx, 218);
+    ctx.lineTo(cx + 38, 168);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fde047';
+    ctx.font = '800 12px Inter, sans-serif';
+    ctx.fillText('Insoluble Residue', cx - 50, 100);
+  }
+
+  // Lower Beaker
+  const bx = 385, by = 278, bw = 190, bh = 205;
+  let fill = 'rgba(120, 53, 15, 0.88)';
+  if (state.distilled) fill = 'rgba(56, 189, 248, 0.85)';
+  else if (state.filtered) fill = 'rgba(186, 230, 253, 0.65)';
+  else if (state.sedimented) fill = 'rgba(146, 64, 14, 0.74)';
+
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  ctx.roundRect(bx + 3, by + 65, bw - 6, bh - 67, [0, 0, 12, 12]);
+  ctx.fill();
+
+  if (state.sedimented && !state.filtered) {
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(bx + 3, by + bh - 26, bw - 6, 23);
+  }
+
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, bw, bh, [0, 0, 14, 14]);
+  ctx.stroke();
+
+  if (state.distilled) {
+    ctx.fillStyle = '#34d399';
+    ctx.font = '800 14px Inter, sans-serif';
+    ctx.fillText('✓ PURE DISTILLATE OBTAINED', cx - 102, 512);
+  }
+
+  // Clipped Circular Microscopic Lens: ~0.005 mm Filter Paper Pore Cross-Section
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(state.lensX, state.lensY, 102, 0, Math.PI * 2);
+  ctx.clip();
+
+  ctx.fillStyle = '#031525';
+  ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+  // Filter paper pores (~0.005 mm)
+  ctx.strokeStyle = '#f8fafc';
+  ctx.setLineDash([20, 16]);
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(state.lensX - 96, state.lensY);
+  ctx.lineTo(state.lensX + 96, state.lensY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Large mud residue trapped above (>0.005 mm)
+  if (!state.distilled) {
+    [-52, -16, 20, 54].forEach((dx, idx) => {
+      const bob = Math.sin(now * 0.003 + idx) * 2;
+      ctx.fillStyle = '#b45309';
+      ctx.beginPath();
+      ctx.arc(state.lensX + dx, state.lensY - 26 + bob, 13, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  // Small bacteria (~0.001 mm) & dissolved salt ions passing into filtrate below
+  if (state.filtered && !state.distilled) {
+    [-42, 0, 42].forEach((dx, idx) => {
+      const py = state.lensY + 25 + ((now * 0.03 + idx * 18) % 45);
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.roundRect(state.lensX + dx - 7, py - 3, 14, 6, 3);
+      ctx.fill();
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(state.lensX + dx + 14, py + 8, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (state.distilled) {
+    ctx.fillStyle = '#34d399';
+    ctx.font = '800 12px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Pure H₂O Distillate', state.lensX, state.lensY + 42);
+  }
+
+  ctx.restore();
+  drawMicroscopicLensRim('PORES (~0.005 mm)');
+}
+
+function drawFrame(now = 0) {
+  ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+  if (state.stage === 1) drawStage1(now);
+  else if (state.stage === 2) drawStage2(now);
+  else if (state.stage === 3) drawStage3(now);
+  else drawStage4(now);
+
+  requestAnimationFrame(drawFrame);
+}
+
+window.onload = function () {
+  resizeRetinaCanvas();
+  setStage(1);
+  drawFrame();
+};
+</script>
+</body>
+</html>

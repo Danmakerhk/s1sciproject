@@ -1,0 +1,1855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Bio-Scanner: Unit 3 Looking at Living Things Lab</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  * {
+    box-sizing: border-box;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  body {
+    margin: 0;
+    padding: 0;
+    background: radial-gradient(circle at 50% 0%, #09252e 0%, #030711 75%);
+    color: #f8fafc;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  .mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+  #canvasWrapper {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: 560px;
+    border-radius: 1rem;
+    overflow: hidden;
+    border: 1.5px solid rgba(45, 212, 191, 0.35);
+    box-shadow: 0 24px 55px rgba(0, 0, 0, 0.72), inset 0 0 30px rgba(0, 0, 0, 0.45);
+    background: #030812;
+    position: relative;
+    touch-action: none;
+    user-select: none;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  button {
+    touch-action: manipulation;
+    transition: transform 0.12s ease, filter 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  }
+  button:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+</style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+<!-- Minimalist Top HUD Bar -->
+<header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/90 px-4 py-2.5">
+  <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center text-slate-950 font-black text-xs shadow-lg shadow-emerald-500/20">
+        BIO
+      </div>
+      <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-emerald-300">
+        Bio-Scanner: Unit 3 Looking at Living Things Lab
+      </h1>
+    </div>
+
+    <div class="flex items-center gap-2 text-xs sm:text-sm">
+      <span id="hudStage" class="mono px-3 py-1 rounded-full bg-slate-900 border border-slate-700 font-bold text-slate-100">Stage 1/4</span>
+      <span id="hudHearts" class="px-3 py-1 rounded-full bg-slate-900 border border-rose-500/40 font-bold text-rose-400 tracking-wider">♥♥♥</span>
+      <span id="hudScore" class="mono px-3 py-1 rounded-full bg-slate-900 border border-amber-500/40 font-bold text-amber-300">0 pts</span>
+      <button onclick="resetLab()" class="px-3 py-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-bold">
+        ↺ Reset
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Main Focus Workspace: Retina 16:9 Canvas + Compact Bottom Action Dock -->
+<main class="max-w-5xl w-full mx-auto px-3 sm:px-4 py-3 flex flex-col gap-3 flex-1 justify-center">
+
+  <!-- Single High-DPI Retina Canvas Stage -->
+  <div id="canvasWrapper">
+    <canvas id="bioCanvas"></canvas>
+  </div>
+
+  <!-- Compact Bottom Action Bar (2-Sentence Prompt + Direct Controls) -->
+  <section class="rounded-2xl bg-slate-900/95 border border-slate-800 p-3.5 sm:p-4 shadow-2xl flex flex-col gap-3">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+      <div class="max-w-2xl">
+        <div id="taskHeader" class="text-[11px] uppercase tracking-wider font-black text-emerald-400">
+          STAGE 1 OF 4 — CLASSIFICATION
+        </div>
+        <p id="taskPrompt" class="text-xs sm:text-sm text-slate-100 font-medium leading-snug mt-0.5">
+          Examine the glowing backbone inside the specimen and classify it as Vertebrates or Invertebrates. Then choose a vertebrate group, its representative animal, and verify the companion plant.
+        </p>
+      </div>
+      <div id="feedbackToast" class="text-xs font-semibold px-3 py-2 rounded-xl bg-slate-950 border border-cyan-500/40 text-cyan-200 shrink-0 max-w-full sm:max-w-xs">
+        Inspect the X-ray spine before selecting.
+      </div>
+    </div>
+
+    <div id="controlsArea" class="flex flex-col gap-2"></div>
+  </section>
+
+</main>
+
+<script>
+const canvas = document.getElementById('bioCanvas');
+const ctx = canvas.getContext('2d');
+const LOGICAL_W = 960;
+const LOGICAL_H = 540; // Exact 16:9 aspect ratio
+
+function resizeRetinaCanvas() {
+  const wrap = document.getElementById('canvasWrapper');
+  if (!wrap) return;
+  const rect = wrap.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const w = Math.max(320, rect.width);
+  const h = Math.max(180, rect.height);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  ctx.setTransform(canvas.width / LOGICAL_W, 0, 0, canvas.height / LOGICAL_H, 0, 0);
+}
+window.addEventListener('resize', resizeRetinaCanvas);
+
+// Synthesized Web Audio sound effects (no external audio URLs)
+let audioCtx = null;
+function playTone(freq, type = 'sine', duration = 0.13, gainVal = 0.06) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  } catch (e) {}
+}
+
+// 5 Representative Vertebrate-Habitat Pairs + 3 X-Ray Anatomical Hotspots + Threats & Conservation
+const SPECIES_DB = {
+  fish: {
+    id: 'fish',
+    group: 'Fish',
+    name: 'Clownfish',
+    habitat: 'Ocean Coral Reef',
+    trait: 'Streamlined body, fins, scales & gills',
+    hotspots: [
+      {
+        id: 'body_fins',
+        label: 'Streamlined Body & Fins',
+        x: 425, y: 272,
+        xrayTitle: 'Hydrodynamic Spine & Flexible Fin Rays',
+        question: 'How do a streamlined body and fins help the Clownfish survive in the Ocean Coral Reef?',
+        choices: [
+          { label: 'Reduce water resistance and allow agile steering among corals and sea anemones', correct: true, why: 'A streamlined shape cuts water drag while fins control balance and quick turns.' },
+          { label: 'Trap warm air against freezing polar snowstorms', correct: false, why: 'Clownfish inhabit warm tropical coral reefs, not polar snowstorms.' },
+          { label: 'Prevent dehydration in scorching hot desert sand', correct: false, why: 'Fish live submerged in seawater rather than dry deserts.' }
+        ]
+      },
+      {
+        id: 'gills',
+        label: 'Feathery Gills',
+        x: 530, y: 268,
+        xrayTitle: 'Vascularized Gill Filaments & Gill Arches',
+        question: 'What is the essential function of the Clownfish’s gills underwater?',
+        choices: [
+          { label: 'Extract dissolved oxygen from seawater for respiration', correct: true, why: 'Thin, blood-rich gill filaments provide a huge surface area for underwater gas exchange.' },
+          { label: 'Store dry seeds for germination on land', correct: false, why: 'Seeds belong to flowering and non-flowering plants, not fish.' },
+          { label: 'Perform photosynthesis using blue ocean light', correct: false, why: 'Animals do not carry out photosynthesis.' }
+        ]
+      },
+      {
+        id: 'mucus',
+        label: 'Protective Mucus Coat',
+        x: 478, y: 235,
+        xrayTitle: 'Overlapping Dermal Scales + Slimy Mucus Layer',
+        question: 'How does a protective mucus coat over its scales benefit the Clownfish?',
+        choices: [
+          { label: 'Protects against parasites and shields it from sea anemone stings', correct: true, why: 'The specialized mucus layer lets clownfish shelter safely inside stinging sea anemones.' },
+          { label: 'Freezes into thick ice armour during winter', correct: false, why: 'Tropical reefs stay warm year-round and never freeze.' },
+          { label: 'Digs deep underground burrows in desert dunes', correct: false, why: 'Clownfish swim among coral reefs rather than digging desert burrows.' }
+        ]
+      }
+    ],
+    threatLabel: 'OVERFISHING (TRAWLER NETS) & MARINE POLLUTION (PLASTICS / CHEMICALS)',
+    threatQuestion: 'Inspect the trawler net, bleached corals, floating plastics, and oil/chemical slick. Which threats are shown?',
+    threatChoices: [
+      { label: 'Overfishing and severe marine pollution destroying coral reef habitats', correct: true, why: 'Trawler overfishing depletes fish stocks while plastic and chemical pollution bleach and kill coral reefs.' },
+      { label: 'Deforestation of tropical rainforest trees for timber', correct: false, why: 'Deforestation occurs in forests on land rather than underwater coral reefs.' },
+      { label: 'Melting Arctic sea ice reducing snow camouflage', correct: false, why: 'Sea-ice loss affects polar regions, not tropical coral reefs.' }
+    ],
+    conserveQuestion: 'Which conservation actions best restore biodiversity in this Ocean Coral Reef?',
+    conserveChoices: [
+      { label: 'Enforce laws banning overfishing, create marine reserves, and run public education against ocean pollution', correct: true, why: 'Banning overfishing and educating the public to stop plastic/chemical dumping allow coral reefs to recover.' },
+      { label: 'Capture all remaining reef fish to sell as exotic pets', correct: false, why: 'Over-harvesting wild fish accelerates population collapse.' },
+      { label: 'Dump untreated industrial waste into coastal lagoons', correct: false, why: 'Chemical pollution poisons corals and marine life.' }
+    ]
+  },
+
+  amphibian: {
+    id: 'amphibian',
+    group: 'Amphibians',
+    name: 'Tree Frog',
+    habitat: 'Tropical Rainforest',
+    trait: 'Moist permeable skin, adhesive toe pads & warning colours',
+    hotspots: [
+      {
+        id: 'skin',
+        label: 'Moist Permeable Skin',
+        x: 468, y: 248,
+        xrayTitle: 'Thin Capillary-Rich Skin (Cutaneous Gas Exchange)',
+        question: 'How does moist, permeable skin adapt the Tree Frog to the Tropical Rainforest?',
+        choices: [
+          { label: 'Assists gas exchange in humid rainforest air alongside its lungs', correct: true, why: 'High humidity keeps its thin skin moist so oxygen can diffuse directly into blood vessels.' },
+          { label: 'Forms dry waterproof scales to survive arid desert heat', correct: false, why: 'Dry keratin scales belong to reptiles; frogs have moist, scaleless skin.' },
+          { label: 'Traps thick layers of snow for Arctic insulation', correct: false, why: 'Tree frogs live in warm, humid tropical rainforests.' }
+        ]
+      },
+      {
+        id: 'toepads',
+        label: 'Adhesive Toe Pads',
+        x: 556, y: 354,
+        xrayTitle: 'Expanded Disc Phalanges (Suction Toe Pads)',
+        question: 'How do disc-shaped adhesive toe pads help the Tree Frog survive?',
+        choices: [
+          { label: 'Grip slippery wet leaves and branches high in the rainforest canopy', correct: true, why: 'Sticky suction discs prevent falls when climbing smooth, wet rainforest foliage.' },
+          { label: 'Act like wide snowshoes on thin Arctic sea ice', correct: false, why: 'Wide furred paws belong to Arctic polar bears.' },
+          { label: 'Propel it through deep ocean currents like flippers', correct: false, why: 'Tree frogs are arboreal rainforest amphibians.' }
+        ]
+      },
+      {
+        id: 'color',
+        label: 'Warning Coloration',
+        x: 412, y: 280,
+        xrayTitle: 'Bright Dermal Pigment Cells + Skin Poison Glands',
+        question: 'What is the survival advantage of bright warning coloration on this Tree Frog?',
+        choices: [
+          { label: 'Warns predators that its skin secretes distasteful or toxic chemicals', correct: true, why: 'Bright contrasting colours deter birds and snakes from eating it.' },
+          { label: 'Absorbs sunlight to carry out plant photosynthesis', correct: false, why: 'Animals do not perform photosynthesis.' },
+          { label: 'Blends into white Antarctic icebergs', correct: false, why: 'Tree frogs inhabit green tropical rainforests.' }
+        ]
+      }
+    ],
+    threatLabel: 'HABITAT DESTRUCTION (DEFORESTATION) & TOXIC CHEMICAL POLLUTION',
+    threatQuestion: 'Observe the bulldozed tree stumps, smoke haze, muddy runoff, and toxic barrels. Which threats are shown?',
+    threatChoices: [
+      { label: 'Habitat destruction from deforestation and toxic water/soil pollution', correct: true, why: 'Logging destroys the humid tree canopy while chemical runoff poisons frogs through their permeable skin.' },
+      { label: 'Deep-sea commercial trawling overfishing the canopy', correct: false, why: 'Trawling occurs in oceans, not tropical rainforests.' },
+      { label: 'Blizzards freezing desert sand dunes', correct: false, why: 'Tree frogs inhabit warm, humid tropical rainforests.' }
+    ],
+    conserveQuestion: 'Which conservation plan best protects the Tree Frog and rainforest biodiversity?',
+    conserveChoices: [
+      { label: 'Establish protected forest reserves, stop illegal logging & toxic dumping, and promote public education', correct: true, why: 'Protecting intact forest habitats and preventing chemical pollution preserve amphibian biodiversity.' },
+      { label: 'Clear more rainforest trees so sunlight dries out the forest floor', correct: false, why: 'Drying out the habitat kills moisture-dependent amphibians.' },
+      { label: 'Release untreated factory waste into forest streams', correct: false, why: 'Amphibians absorb water pollutants rapidly through their skin.' }
+    ]
+  },
+
+  reptile: {
+    id: 'reptile',
+    group: 'Reptiles',
+    name: 'Desert Lizard',
+    habitat: 'Hot Desert',
+    trait: 'Thick scaly skin, reflective scales & burrowing limbs',
+    hotspots: [
+      {
+        id: 'scales',
+        label: 'Thick Scaly Skin',
+        x: 465, y: 270,
+        xrayTitle: 'Waterproof Overlapping Keratin Scales',
+        question: 'How does thick, dry scaly skin help the Desert Lizard survive in a Hot Desert?',
+        choices: [
+          { label: 'Forms a waterproof barrier that reduces body water loss by evaporation', correct: true, why: 'Preventing dehydration is critical in dry, scorching desert environments.' },
+          { label: 'Absorbs dissolved oxygen from underwater currents like gills', correct: false, why: 'Reptiles breathe air with lungs and live on dry land.' },
+          { label: 'Traps snow for camouflage on polar glaciers', correct: false, why: 'Desert lizards inhabit hot deserts, not polar ice sheets.' }
+        ]
+      },
+      {
+        id: 'reflective',
+        label: 'Light Reflective Scales',
+        x: 542, y: 250,
+        xrayTitle: 'Pale Sand-Toned Reflective Dermal Scales',
+        question: 'How do light, sand-coloured scales adapt the Desert Lizard to its habitat?',
+        choices: [
+          { label: 'Reflect intense solar radiation and camouflage the lizard against desert sand', correct: true, why: 'Light scales reduce overheating while blending into sand to hide from predators.' },
+          { label: 'Generate thick blubber for swimming in freezing oceans', correct: false, why: 'Blubber insulates polar mammals and birds, not desert lizards.' },
+          { label: 'Attract pollinating insects like bright flower petals', correct: false, why: 'Flowers attract pollinators; lizards rely on camouflage.' }
+        ]
+      },
+      {
+        id: 'limbs',
+        label: 'Burrowing Limbs & Claws',
+        x: 525, y: 350,
+        xrayTitle: 'Strong Limb Bones & Curved Keratin Claws',
+        question: 'How do strong burrowing limbs and claws help the Desert Lizard survive extreme heat?',
+        choices: [
+          { label: 'Dig cool underground burrows to escape midday desert heat and predators', correct: true, why: 'Sheltering in underground burrows keeps body temperature safe during peak heat.' },
+          { label: 'Stick onto wet rainforest leaves high in the canopy', correct: false, why: 'Adhesive toe pads belong to rainforest tree frogs.' },
+          { label: 'Paddle through icy Antarctic waters like penguin flippers', correct: false, why: 'Desert lizards are terrestrial desert reptiles.' }
+        ]
+      }
+    ],
+    threatLabel: 'OVEREXPLOITATION (POACHING TRAPS) & HABITAT DESTRUCTION (MINING / TRACKS)',
+    threatQuestion: 'Look at the poaching cages, tire tracks, and mining excavation scars. Which human threats are shown?',
+    threatChoices: [
+      { label: 'Overexploitation via illegal pet-trade trapping and habitat destruction from mining/vehicles', correct: true, why: 'Illegal capture for the exotic pet trade and off-road/mining scars destroy burrows and shrink wild populations.' },
+      { label: 'Overfishing with commercial trawlers in coral lagoons', correct: false, why: 'Trawling happens in marine fisheries, not hot deserts.' },
+      { label: 'Melting polar ice caps flooding coral reefs', correct: false, why: 'This lizard inhabits an inland hot desert.' }
+    ],
+    conserveQuestion: 'How can we effectively conserve the Desert Lizard and desert biodiversity?',
+    conserveChoices: [
+      { label: 'Enforce laws banning illegal wildlife trapping/trade, protect desert habitats, and run public education', correct: true, why: 'Banning illegal capture and educating consumers directly stop overexploitation.' },
+      { label: 'Encourage tourists to catch wild desert lizards as pets', correct: false, why: 'Removing wild animals depletes breeding populations.' },
+      { label: 'Expand unregulated off-road racing across desert dunes', correct: false, why: 'Off-road vehicles crush burrows and destroy desert vegetation.' }
+    ]
+  },
+
+  bird: {
+    id: 'bird',
+    group: 'Birds',
+    name: 'Emperor Penguin',
+    habitat: 'Antarctic Ice Sheet',
+    trait: 'Waterproof feathers, thick blubber & countershading plumage',
+    hotspots: [
+      {
+        id: 'feathers',
+        label: 'Waterproof Dense Feathers',
+        x: 472, y: 245,
+        xrayTitle: 'Overlapping Oiled Plumage + Trapped Air Layer',
+        question: 'How do dense, waterproof feathers help the Emperor Penguin survive in Antarctica?',
+        choices: [
+          { label: 'Block icy water and freezing winds while trapping warm air next to the skin', correct: true, why: 'Interlocking oiled feathers create a windproof, waterproof insulating coat.' },
+          { label: 'Enable long-distance flight over tropical rainforests', correct: false, why: 'Penguins are flightless birds specialized for swimming in polar seas.' },
+          { label: 'Absorb cold seawater to lower body temperature', correct: false, why: 'Absorbing freezing water would cause fatal heat loss.' }
+        ]
+      },
+      {
+        id: 'blubber',
+        label: 'Thick Blubber Layer',
+        x: 475, y: 332,
+        xrayTitle: 'Thick Subcutaneous Insulating Fat Layer',
+        question: 'What is the main function of the thick blubber layer beneath the penguin’s skin?',
+        choices: [
+          { label: 'Reduces heat loss in sub-zero Antarctic air and water while storing energy', correct: true, why: 'Fat is a poor heat conductor, keeping internal organs warm in freezing temperatures.' },
+          { label: 'Extracts dissolved oxygen underwater like fish gills', correct: false, why: 'Penguins are birds that breathe air using lungs.' },
+          { label: 'Anchors roots into soil to absorb water', correct: false, why: 'Animals do not have plant roots.' }
+        ]
+      },
+      {
+        id: 'countershading',
+        label: 'Countershading Plumage',
+        x: 515, y: 278,
+        xrayTitle: 'Black Dorsal & White Ventral Camouflage + Flippers',
+        question: 'How does black-and-white countershading plumage protect the Emperor Penguin while swimming?',
+        choices: [
+          { label: 'Camouflages it from predators above (dark back blends with deep sea) and below (white belly blends with bright surface)', correct: true, why: 'Countershading hides swimming penguins from leopard seals and killer whales.' },
+          { label: 'Attract desert insects for pollination', correct: false, why: 'Penguins are carnivorous marine birds in Antarctica.' },
+          { label: 'Sheds dry scales to prevent desert water loss', correct: false, why: 'Penguins have feathers, not reptile scales.' }
+        ]
+      }
+    ],
+    threatLabel: 'HABITAT LOSS (FRACTURED MELTING ICE) & OVERFISHING OF KRILL',
+    threatQuestion: 'Observe the fractured melting icebergs, dark open water, and industrial trawler. Which threats are shown?',
+    threatChoices: [
+      { label: 'Habitat loss from melting sea ice and overfishing of krill and fish food sources', correct: true, why: 'Collapsing sea-ice platforms disrupt breeding while industrial trawling depletes penguin food.' },
+      { label: 'Illegal logging of tall rainforest canopies', correct: false, why: 'Antarctica has no rainforests.' },
+      { label: 'Off-road mining in hot desert sand dunes', correct: false, why: 'Emperor penguins live on the Antarctic ice sheet.' }
+    ],
+    conserveQuestion: 'Which conservation measures best safeguard Emperor Penguins and polar biodiversity?',
+    conserveChoices: [
+      { label: 'Establish Antarctic marine reserves banning overfishing and promote public education to protect polar ice', correct: true, why: 'Banning overfishing in polar waters and educating the public to protect ice habitats preserve biodiversity.' },
+      { label: 'Allow unlimited krill trawling right next to breeding colonies', correct: false, why: 'Overfishing krill starves penguins and disrupts the Antarctic food web.' },
+      { label: 'Dump untreated ship waste into Antarctic waters', correct: false, why: 'Marine pollution harms penguins and krill.' }
+    ]
+  },
+
+  mammal: {
+    id: 'mammal',
+    group: 'Mammals',
+    name: 'Polar Bear',
+    habitat: 'Arctic Sea Ice',
+    trait: 'White hollow fur, thick blubber & wide furred paws',
+    hotspots: [
+      {
+        id: 'fur',
+        label: 'White Fur & Black Skin',
+        x: 455, y: 235,
+        xrayTitle: 'Hollow White Hair Shafts + Heat-Absorbing Black Skin',
+        question: 'How does the Polar Bear’s white fur adapt it to the Arctic Sea Ice habitat?',
+        choices: [
+          { label: 'Provides snow camouflage for hunting and traps warm air for thermal insulation', correct: true, why: 'White fur blends into Arctic snow while hollow hair shafts trap insulating air.' },
+          { label: 'Absorbs ocean light to perform plant photosynthesis', correct: false, why: 'Animals do not perform photosynthesis; polar bears are carnivores.' },
+          { label: 'Sheds water so it can glide between rainforest trees', correct: false, why: 'Polar bears inhabit Arctic sea ice, not tropical rainforests.' }
+        ]
+      },
+      {
+        id: 'blubber',
+        label: 'Thick Blubber Layer',
+        x: 430, y: 295,
+        xrayTitle: '10 cm Subcutaneous Insulating Fat Layer',
+        question: 'How does the thick blubber layer under the Polar Bear’s skin help it survive?',
+        choices: [
+          { label: 'Prevents rapid body heat loss in freezing Arctic air and icy water', correct: true, why: 'Thick fat insulates the bear against extreme sub-zero temperatures.' },
+          { label: 'Functions as gills to breathe dissolved oxygen underwater', correct: false, why: 'Polar bears are air-breathing mammals with lungs.' },
+          { label: 'Cools the body down during scorching desert heatwaves', correct: false, why: 'Polar bears live in the freezing Arctic polar region.' }
+        ]
+      },
+      {
+        id: 'paws',
+        label: 'Wide Furred Paws',
+        x: 545, y: 375,
+        xrayTitle: 'Broad Metacarpal Bones & Non-Slip Sole Papillae',
+        question: 'How do wide, fur-covered paws adapt the Polar Bear to Arctic sea ice?',
+        choices: [
+          { label: 'Distribute weight on thin ice, prevent slipping, and act as paddles when swimming', correct: true, why: 'Broad paws work like snowshoes on sea ice and strong paddles in Arctic seas.' },
+          { label: 'Secrete sticky glue to climb wet rainforest leaves', correct: false, why: 'Sticky toe discs belong to rainforest tree frogs.' },
+          { label: 'Dig deep burrows in hot desert sand dunes', correct: false, why: 'Polar bears travel across Arctic sea ice and water.' }
+        ]
+      }
+    ],
+    threatLabel: 'HABITAT LOSS (SHRINKING SEA ICE), OVERHUNTING & OIL POLLUTION',
+    threatQuestion: 'Look at the cracked shrinking ice floes, oil slick sheen, and hunting vessel. Which threats are shown?',
+    threatChoices: [
+      { label: 'Habitat loss from melting sea ice, combined with overhunting and oil pollution', correct: true, why: 'Shrinking sea ice eliminates seal-hunting platforms, while overhunting and toxic oil spills threaten survival.' },
+      { label: 'Overfishing of coral reef anemones in tropical lagoons', correct: false, why: 'Polar bears live in the Arctic polar region, not coral reefs.' },
+      { label: 'Deforestation of tropical rainforest canopies', correct: false, why: 'There are no rainforests in the Arctic.' }
+    ],
+    conserveQuestion: 'Which conservation actions best protect Polar Bears and Arctic biodiversity?',
+    conserveChoices: [
+      { label: 'Enforce strict bans on overhunting, prevent Arctic oil pollution, and run public education campaigns', correct: true, why: 'Banning overhunting and educating the public to protect polar habitats restore Arctic biodiversity.' },
+      { label: 'Allow unrestricted trophy hunting during winter months', correct: false, why: 'Overhunting directly reduces endangered mammal populations.' },
+      { label: 'Dump industrial oil waste into Arctic shipping lanes', correct: false, why: 'Oil pollution mats insulating fur and poisons Arctic wildlife.' }
+    ]
+  }
+};
+
+const PLANT_DB = {
+  moss: { key: 'moss', name: 'Moss', path: 'Non-vascular Plant' },
+  fern: { key: 'fern', name: 'Fern', path: 'Vascular → Seedless Plant' },
+  pine: { key: 'pine', name: 'Pine Tree', path: 'Vascular → Seed → Non-flowering Plant' },
+  hibiscus: { key: 'hibiscus', name: 'Hibiscus', path: 'Vascular → Seed → Flowering Plant' }
+};
+
+const state = {
+  stage: 1,
+  score: 0,
+  shields: 3,
+
+  // Stage 1: Specimen & Classification Tree
+  s1Sub: 'backbone', // 'backbone' | 'group' | 'species' | 'plant_vasc' | 'plant_seed' | 'plant_flower' | 'done'
+  selectedGroup: null,
+  selectedSpeciesKey: 'mammal',
+  selectedPlantKey: 'hibiscus',
+
+  // Stage 2: Draggable X-Ray Bio-Scanner
+  scannerX: 290,
+  scannerY: 255,
+  isDragging: false,
+  scannedZones: {},
+  activeHotspotIdx: -1,
+
+  // Stage 3 & 4
+  threatDiagnosed: false,
+  habitatRestored: false,
+
+  // Ambient particles
+  particles: Array.from({ length: 36 }, (_, i) => ({
+    x: (i * 53) % 960,
+    y: (i * 37) % 540,
+    r: 2 + (i % 4),
+    speed: 0.45 + (i % 5) * 0.22,
+    phase: i * 0.75
+  }))
+};
+
+function setToast(html, mode = '') {
+  const toast = document.getElementById('feedbackToast');
+  toast.className = 'text-xs font-semibold px-3 py-2 rounded-xl border shrink-0 max-w-full sm:max-w-xs ';
+  if (mode === 'err') {
+    toast.className += 'bg-rose-950/85 border-rose-500 text-rose-100';
+  } else if (mode === 'ok') {
+    toast.className += 'bg-emerald-950/85 border-emerald-400 text-emerald-100';
+  } else {
+    toast.className += 'bg-slate-950 border-cyan-500/40 text-cyan-200';
+  }
+  toast.innerHTML = html;
+}
+
+function penalize(msg) {
+  playTone(170, 'sawtooth', 0.2, 0.08);
+  state.shields = Math.max(0, state.shields - 1);
+  state.score = Math.max(0, state.score - 5);
+  updateHUD();
+  setToast(msg, 'err');
+}
+
+function award(pts, msg) {
+  playTone(540, 'triangle', 0.15, 0.07);
+  state.score += pts;
+  updateHUD();
+  setToast(msg, 'ok');
+}
+
+function updateHUD() {
+  document.getElementById('hudStage').textContent = `Stage ${state.stage}/4`;
+  document.getElementById('hudHearts').textContent = '♥'.repeat(state.shields) + '♡'.repeat(3 - state.shields);
+  document.getElementById('hudScore').textContent = `${state.score} pts`;
+}
+
+function shuffle(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+// ============================================================================
+// 4-STAGE FLOW CONTROLLER
+// ============================================================================
+function setStage(n) {
+  state.stage = n;
+  updateHUD();
+
+  if (n === 1) {
+    document.getElementById('taskHeader').textContent = 'STAGE 1 OF 4 — CLASSIFICATION';
+    document.getElementById('taskPrompt').textContent =
+      'Examine the glowing backbone inside the specimen and classify it as Vertebrates or Invertebrates. Then choose a vertebrate group, its representative animal, and verify the companion plant.';
+    renderStage1();
+  } else if (n === 2) {
+    const sp = SPECIES_DB[state.selectedSpeciesKey];
+    state.scannerX = 285;
+    state.scannerY = 255;
+    state.scannedZones = {};
+    state.activeHotspotIdx = -1;
+    document.getElementById('taskHeader').textContent = 'STAGE 2 OF 4 — X-RAY BIO-SCANNER';
+    document.getElementById('taskPrompt').textContent =
+      `Drag or tap the circular X-Ray Bio-Scanner over all 3 pulsing target zones on the ${sp.name}. Answer how each internal structure adapts the animal to its ${sp.habitat}.`;
+    setToast('Drag the cyan X-Ray lens over a pulsing hotspot.');
+    renderStage2();
+  } else if (n === 3) {
+    const sp = SPECIES_DB[state.selectedSpeciesKey];
+    document.getElementById('taskHeader').textContent = 'STAGE 3 OF 4 — ENVIRONMENTAL CRISIS';
+    document.getElementById('taskPrompt').textContent =
+      `Inspect the habitat destruction, pollution, and harvesting threats across the ${sp.habitat}. Select the primary human causes pushing the ${sp.name} toward extinction.`;
+    setToast('Examine the environmental threats shown in the scene.');
+    renderStage3();
+  } else if (n === 4) {
+    const sp = SPECIES_DB[state.selectedSpeciesKey];
+    document.getElementById('taskHeader').textContent = 'STAGE 4 OF 4 — CONSERVATION ACTION';
+    document.getElementById('taskPrompt').textContent =
+      `Deploy effective conservation actions to protect the ${sp.name} and restore biodiversity. Watch the ${sp.habitat} heal once your plan succeeds.`;
+    setToast('Select the conservation plan to restore the ecosystem.');
+    renderStage4();
+  }
+}
+
+function renderStage1() {
+  const ctrl = document.getElementById('controlsArea');
+  ctrl.innerHTML = '';
+
+  if (state.s1Sub === 'backbone') {
+    ctrl.innerHTML = `
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="handleBackbone(true)" class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-lg">
+          🦴 Vertebrates
+        </button>
+        <button onclick="handleBackbone(false)" class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs sm:text-sm">
+          🦑 Invertebrates
+        </button>
+      </div>
+    `;
+  } else if (state.s1Sub === 'group') {
+    ctrl.innerHTML = `
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        <button onclick="handleGroup('fish')" class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-emerald-700 border border-slate-600 text-white font-bold text-xs">🐟 Fish</button>
+        <button onclick="handleGroup('amphibian')" class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-emerald-700 border border-slate-600 text-white font-bold text-xs">🐸 Amphibians</button>
+        <button onclick="handleGroup('reptile')" class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-emerald-700 border border-slate-600 text-white font-bold text-xs">🦎 Reptiles</button>
+        <button onclick="handleGroup('bird')" class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-emerald-700 border border-slate-600 text-white font-bold text-xs">🐧 Birds</button>
+        <button onclick="handleGroup('mammal')" class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-emerald-700 border border-slate-600 text-white font-bold text-xs">🐻‍❄️ Mammals</button>
+      </div>
+    `;
+  } else if (state.s1Sub === 'species') {
+    const target = SPECIES_DB[state.selectedGroup];
+    const distractors = Object.values(SPECIES_DB).filter(s => s.id !== state.selectedGroup).slice(0, 2);
+    const list = shuffle([target, ...distractors]);
+
+    ctrl.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="repGrid"></div>`;
+    const grid = document.getElementById('repGrid');
+    list.forEach(item => {
+      const b = document.createElement('button');
+      b.className = 'text-left p-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 hover:border-emerald-400 text-xs text-slate-100 font-semibold';
+      b.innerHTML = `<div class="font-extrabold text-emerald-300">${item.name} → ${item.habitat}</div><div class="text-[11px] text-slate-400">${item.trait}</div>`;
+      b.onclick = () => {
+        if (item.id === state.selectedGroup) {
+          state.selectedSpeciesKey = item.id;
+          state.s1Sub = 'plant_vasc';
+          award(15, `${item.name} (${item.group}) selected! Now verify the companion plant.`);
+          renderStage1();
+        } else {
+          penalize(`${item.name} belongs to ${item.group}, not ${target.group}.`);
+        }
+      };
+      grid.appendChild(b);
+    });
+  } else if (state.s1Sub === 'plant_vasc') {
+    ctrl.innerHTML = `
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="handlePlant('vascular')" class="py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs sm:text-sm">🌿 Vascular Plant</button>
+        <button onclick="handlePlant('nonvascular')" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs sm:text-sm">🌱 Non-vascular Plant</button>
+      </div>
+    `;
+  } else if (state.s1Sub === 'plant_seed') {
+    ctrl.innerHTML = `
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="handlePlant('seed')" class="py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs sm:text-sm">🌰 Seed Plant</button>
+        <button onclick="handlePlant('seedless')" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs sm:text-sm">🍃 Seedless Plant</button>
+      </div>
+    `;
+  } else if (state.s1Sub === 'plant_flower') {
+    ctrl.innerHTML = `
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="handlePlant('flowering')" class="py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs sm:text-sm">🌺 Flowering Plant</button>
+        <button onclick="handlePlant('nonflowering')" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-xs sm:text-sm">🌲 Non-flowering Plant</button>
+      </div>
+    `;
+  } else {
+    const sp = SPECIES_DB[state.selectedSpeciesKey];
+    const pl = PLANT_DB[state.selectedPlantKey];
+    ctrl.innerHTML = `
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-2.5">
+        <div class="text-xs text-emerald-200 font-semibold">
+          Specimen Pair: <strong>${sp.name}</strong> (${sp.habitat}) + <strong>${pl.name}</strong> (${pl.path})
+        </div>
+        <button onclick="setStage(2)" class="w-full sm:w-auto py-2.5 px-5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg">
+          Enter Stage 2: X-Ray Bio-Scanner →
+        </button>
+      </div>
+    `;
+  }
+}
+
+function handleBackbone(isVert) {
+  if (isVert) {
+    state.s1Sub = 'group';
+    award(15, 'Correct! X-ray confirms a backbone → Vertebrates.');
+    renderStage1();
+  } else {
+    // Strictly DO NOT expand invertebrate branches (S3 syllabus); deduct 1 shield & explain in 2 sentences
+    penalize('Incorrect: The X-ray scan clearly reveals a segmented backbone inside this specimen. Animals with a backbone belong to Vertebrates, whereas invertebrates lack a backbone.');
+  }
+}
+
+function handleGroup(grp) {
+  state.selectedGroup = grp;
+  state.selectedSpeciesKey = grp;
+  state.s1Sub = 'species';
+  setToast(`Choose the representative species for ${SPECIES_DB[grp].group}.`);
+  renderStage1();
+}
+
+function handlePlant(branch) {
+  if (branch === 'nonvascular') {
+    state.selectedPlantKey = 'moss';
+    state.s1Sub = 'done';
+    award(15, 'Moss (Non-vascular Plant) verified!');
+  } else if (branch === 'vascular') {
+    state.s1Sub = 'plant_seed';
+    setToast('Vascular tissues confirmed. Seed or Seedless?');
+  } else if (branch === 'seedless') {
+    state.selectedPlantKey = 'fern';
+    state.s1Sub = 'done';
+    award(15, 'Fern (Vascular → Seedless Plant) verified!');
+  } else if (branch === 'seed') {
+    state.s1Sub = 'plant_flower';
+    setToast('Seed plant selected. Flowering or Non-flowering?');
+  } else if (branch === 'nonflowering') {
+    state.selectedPlantKey = 'pine';
+    state.s1Sub = 'done';
+    award(15, 'Pine Tree (Non-flowering Seed Plant) verified!');
+  } else if (branch === 'flowering') {
+    state.selectedPlantKey = 'hibiscus';
+    state.s1Sub = 'done';
+    award(15, 'Hibiscus (Flowering Seed Plant) verified!');
+  }
+  renderStage1();
+}
+
+function renderStage2() {
+  const ctrl = document.getElementById('controlsArea');
+  const sp = SPECIES_DB[state.selectedSpeciesKey];
+  const count = Object.keys(state.scannedZones).length;
+
+  let qHtml = '';
+  if (state.activeHotspotIdx !== -1) {
+    const h = sp.hotspots[state.activeHotspotIdx];
+    if (!state.scannedZones[h.id]) {
+      qHtml = `
+        <div class="text-xs font-bold text-cyan-300 mt-1">${h.question}</div>
+        <div id="s2ChoiceGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+      `;
+    }
+  }
+
+  ctrl.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap gap-1.5">
+        ${sp.hotspots.map((h, idx) => `
+          <button onclick="snapScannerTo(${idx})" class="py-1.5 px-3 rounded-lg border text-xs font-bold ${
+            state.scannedZones[h.id]
+              ? 'bg-emerald-950/70 border-emerald-400 text-emerald-300'
+              : state.activeHotspotIdx === idx
+                ? 'bg-cyan-950/80 border-cyan-400 text-cyan-200'
+                : 'bg-slate-800 border-slate-700 text-slate-300'
+          }">
+            ${state.scannedZones[h.id] ? '✓' : '◎'} ${h.label}
+          </button>
+        `).join('')}
+      </div>
+      <button onclick="setStage(3)" ${count >= 3 ? '' : 'disabled'} class="py-2 px-4 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-black text-xs shadow">
+        Stage 3: Environmental Crisis (${count}/3) →
+      </button>
+    </div>
+    ${qHtml}
+  `;
+
+  if (state.activeHotspotIdx !== -1 && !state.scannedZones[sp.hotspots[state.activeHotspotIdx].id]) {
+    const h = sp.hotspots[state.activeHotspotIdx];
+    const grid = document.getElementById('s2ChoiceGrid');
+    shuffle(h.choices).forEach(opt => {
+      const b = document.createElement('button');
+      b.className = 'text-left p-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 hover:border-cyan-400 text-xs text-slate-100 font-medium leading-snug';
+      b.textContent = opt.label;
+      b.onclick = () => {
+        if (opt.correct) {
+          state.scannedZones[h.id] = true;
+          award(15, `Verified! ${opt.why}`);
+          renderStage2();
+        } else {
+          penalize(opt.why);
+        }
+      };
+      grid.appendChild(b);
+    });
+  }
+}
+
+function snapScannerTo(idx) {
+  const sp = SPECIES_DB[state.selectedSpeciesKey];
+  const h = sp.hotspots[idx];
+  state.scannerX = h.x;
+  state.scannerY = h.y;
+  state.activeHotspotIdx = idx;
+  playTone(620, 'sine', 0.1, 0.05);
+  setToast(`X-Ray Lens: ${h.xrayTitle}`);
+  renderStage2();
+}
+
+function renderStage3() {
+  const ctrl = document.getElementById('controlsArea');
+  const sp = SPECIES_DB[state.selectedSpeciesKey];
+
+  ctrl.innerHTML = `
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div class="text-xs font-bold text-amber-300">${sp.threatQuestion}</div>
+      <button id="next3Btn" onclick="setStage(4)" ${state.threatDiagnosed ? '' : 'disabled'} class="py-2 px-4 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-slate-950 font-black text-xs shrink-0 shadow">
+        Stage 4: Conserve →
+      </button>
+    </div>
+    <div id="s3Grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+  `;
+
+  const grid = document.getElementById('s3Grid');
+  shuffle(sp.threatChoices).forEach(opt => {
+    const b = document.createElement('button');
+    b.className = 'text-left p-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 hover:border-amber-400 text-xs text-slate-100 font-medium leading-snug';
+    b.textContent = opt.label;
+    b.onclick = () => {
+      if (opt.correct) {
+        state.threatDiagnosed = true;
+        document.getElementById('next3Btn').disabled = false;
+        award(20, `Threat Diagnosed! ${opt.why}`);
+      } else {
+        penalize(opt.why);
+      }
+    };
+    grid.appendChild(b);
+  });
+}
+
+function renderStage4() {
+  const ctrl = document.getElementById('controlsArea');
+  const sp = SPECIES_DB[state.selectedSpeciesKey];
+
+  if (!state.habitatRestored) {
+    ctrl.innerHTML = `
+      <div class="text-xs font-bold text-emerald-300">${sp.conserveQuestion}</div>
+      <div id="s4Grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+    `;
+    const grid = document.getElementById('s4Grid');
+    shuffle(sp.conserveChoices).forEach(opt => {
+      const b = document.createElement('button');
+      b.className = 'text-left p-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 hover:border-emerald-400 text-xs text-slate-100 font-medium leading-snug';
+      b.textContent = opt.label;
+      b.onclick = () => {
+        if (opt.correct) {
+          state.habitatRestored = true;
+          award(25, `Biodiversity Restored! ${opt.why}`);
+          renderStage4();
+        } else {
+          penalize(opt.why);
+        }
+      };
+      grid.appendChild(b);
+    });
+  } else {
+    const pl = PLANT_DB[state.selectedPlantKey];
+    ctrl.innerHTML = `
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-emerald-900/95 to-teal-900/95 border border-emerald-400 p-3">
+        <div class="text-xs text-emerald-100 leading-relaxed">
+          <strong class="text-white text-sm">🌍 Unit 3 Bio-Scanner Complete!</strong> Protected <strong>${sp.name}</strong> (${sp.group} • ${sp.habitat}) &amp; <strong>${pl.name}</strong> (${pl.path}).<br>
+          Key Takeaway: Protecting habitats, banning overfishing/overhunting, and public education preserve biodiversity. Score: <strong class="text-amber-300">${state.score} pts</strong> (${state.shields}/3 ♥)
+        </div>
+        <button onclick="resetLab()" class="w-full sm:w-auto py-2.5 px-4 rounded-xl bg-slate-950 hover:bg-slate-800 border border-emerald-300 text-emerald-200 font-bold text-xs shrink-0">
+          🔄 Explore Another Species
+        </button>
+      </div>
+    `;
+  }
+}
+
+function resetLab() {
+  state.stage = 1;
+  state.score = 0;
+  state.shields = 3;
+  state.s1Sub = 'backbone';
+  state.selectedGroup = null;
+  state.selectedSpeciesKey = 'mammal';
+  state.selectedPlantKey = 'hibiscus';
+  state.scannedZones = {};
+  state.activeHotspotIdx = -1;
+  state.threatDiagnosed = false;
+  state.habitatRestored = false;
+  setToast('Inspect the X-ray spine before selecting.');
+  setStage(1);
+}
+
+// ============================================================================
+// DRAGGABLE X-RAY BIO-SCANNER INTERACTION
+// ============================================================================
+function clientToCanvasCoords(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((clientX - rect.left) / rect.width) * LOGICAL_W,
+    y: ((clientY - rect.top) / rect.height) * LOGICAL_H
+  };
+}
+
+function checkHotspotProximity() {
+  const sp = SPECIES_DB[state.selectedSpeciesKey];
+  let hit = -1;
+  sp.hotspots.forEach((h, idx) => {
+    if (Math.hypot(state.scannerX - h.x, state.scannerY - h.y) < 66) hit = idx;
+  });
+  if (hit !== -1 && hit !== state.activeHotspotIdx) {
+    state.activeHotspotIdx = hit;
+    playTone(620, 'sine', 0.1, 0.05);
+    setToast(`X-Ray Lens: ${sp.hotspots[hit].xrayTitle}`);
+    renderStage2();
+  }
+}
+
+canvas.addEventListener('mousedown', e => {
+  if (state.stage !== 2) return;
+  const pt = clientToCanvasCoords(e.clientX, e.clientY);
+  state.isDragging = true;
+  state.scannerX = Math.max(105, Math.min(855, pt.x));
+  state.scannerY = Math.max(105, Math.min(435, pt.y));
+  checkHotspotProximity();
+});
+window.addEventListener('mousemove', e => {
+  if (!state.isDragging || state.stage !== 2) return;
+  const pt = clientToCanvasCoords(e.clientX, e.clientY);
+  state.scannerX = Math.max(105, Math.min(855, pt.x));
+  state.scannerY = Math.max(105, Math.min(435, pt.y));
+  checkHotspotProximity();
+});
+window.addEventListener('mouseup', () => { state.isDragging = false; });
+
+canvas.addEventListener('touchstart', e => {
+  if (state.stage !== 2 || e.touches.length === 0) return;
+  e.preventDefault();
+  const pt = clientToCanvasCoords(e.touches[0].clientX, e.touches[0].clientY);
+  state.isDragging = true;
+  state.scannerX = Math.max(105, Math.min(855, pt.x));
+  state.scannerY = Math.max(105, Math.min(435, pt.y));
+  checkHotspotProximity();
+}, { passive: false });
+
+canvas.addEventListener('touchmove', e => {
+  if (!state.isDragging || state.stage !== 2 || e.touches.length === 0) return;
+  e.preventDefault();
+  const pt = clientToCanvasCoords(e.touches[0].clientX, e.touches[0].clientY);
+  state.scannerX = Math.max(105, Math.min(855, pt.x));
+  state.scannerY = Math.max(105, Math.min(435, pt.y));
+  checkHotspotProximity();
+}, { passive: false });
+
+canvas.addEventListener('touchend', () => { state.isDragging = false; });
+
+// ============================================================================
+// ULTRA-CRISP LAYERED PROCEDURAL ECOSYSTEM & ANATOMICAL X-RAY RENDERER
+// ============================================================================
+
+function drawHabitat(speciesId, damaged, now) {
+  if (speciesId === 'mammal' || speciesId === 'bird') {
+    const isArctic = speciesId === 'mammal';
+    const sky = ctx.createLinearGradient(0, 0, 0, 395);
+    sky.addColorStop(0, damaged ? '#1e1b2e' : '#041024');
+    sky.addColorStop(0.55, damaged ? '#3b2838' : '#0d3466');
+    sky.addColorStop(1, damaged ? '#64748b' : '#38bdf8');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    // Aurora Borealis Ribbons (Healthy Arctic)
+    if (isArctic && !damaged) {
+      const aur = ctx.createLinearGradient(60, 40, 880, 140);
+      aur.addColorStop(0, 'rgba(52, 211, 153, 0)');
+      aur.addColorStop(0.4, 'rgba(52, 211, 153, 0.35)');
+      aur.addColorStop(0.7, 'rgba(34, 211, 238, 0.42)');
+      aur.addColorStop(1, 'rgba(129, 140, 248, 0)');
+      ctx.fillStyle = aur;
+      ctx.beginPath();
+      ctx.moveTo(40, 95);
+      ctx.quadraticCurveTo(320, 25 + Math.sin(now * 0.0015) * 18, 560, 105);
+      ctx.quadraticCurveTo(760, 150, 920, 65);
+      ctx.lineTo(920, 155);
+      ctx.quadraticCurveTo(660, 200, 420, 130);
+      ctx.quadraticCurveTo(200, 90, 40, 155);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Ambient falling snow particles
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
+    state.particles.slice(0, 18).forEach((p, idx) => {
+      const sy = (now * 0.04 * p.speed + idx * 31) % 375;
+      const sx = (idx * 55 + Math.sin(now * 0.002 + idx) * 16) % LOGICAL_W;
+      ctx.beginPath();
+      ctx.arc(sx, sy, p.r * 0.75, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Faceted Glaciers & Icebergs
+    const drawIceberg = (px, py, w, h) => {
+      const ig = ctx.createLinearGradient(px, py - h, px, py);
+      ig.addColorStop(0, '#ffffff');
+      ig.addColorStop(0.65, '#bae6fd');
+      ig.addColorStop(1, '#0284c7');
+      ctx.fillStyle = ig;
+      ctx.beginPath();
+      ctx.moveTo(px - w / 2, py);
+      ctx.lineTo(px, py - h);
+      ctx.lineTo(px + w / 2, py);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(2, 132, 199, 0.34)';
+      ctx.beginPath();
+      ctx.moveTo(px, py - h);
+      ctx.lineTo(px + w * 0.18, py - h * 0.35);
+      ctx.lineTo(px - w * 0.05, py - h * 0.25);
+      ctx.lineTo(px + w * 0.08, py);
+      ctx.lineTo(px + w / 2, py);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    drawIceberg(145, 380, 225, damaged ? 105 : 200);
+    drawIceberg(815, 380, 245, damaged ? 115 : 220);
+
+    if (!damaged) {
+      const ice = ctx.createLinearGradient(0, 365, 0, LOGICAL_H);
+      ice.addColorStop(0, '#f8fafc');
+      ice.addColorStop(0.35, '#e0f2fe');
+      ice.addColorStop(1, '#7dd3fc');
+      ctx.fillStyle = ice;
+      ctx.beginPath();
+      ctx.moveTo(0, 372);
+      ctx.quadraticCurveTo(480, 348, LOGICAL_W, 372);
+      ctx.lineTo(LOGICAL_W, LOGICAL_H);
+      ctx.lineTo(0, LOGICAL_H);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // DRAMATIC HABITAT LOSS, OIL SLICK & INDUSTRIAL TRAWLER / HUNTING VESSEL
+      ctx.fillStyle = '#051c30';
+      ctx.fillRect(0, 364, LOGICAL_W, 176);
+
+      // Dark iridescent oil slick patches
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.beginPath();
+      ctx.ellipse(210, 442, 102, 23, 0.08, 0, Math.PI * 2);
+      ctx.ellipse(765, 452, 118, 25, -0.06, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Shrinking broken ice floe
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.moveTo(305, 390);
+      ctx.lineTo(650, 384);
+      ctx.lineTo(680, 455);
+      ctx.lineTo(285, 462);
+      ctx.closePath();
+      ctx.fill();
+
+      // Industrial Vessel & Exhaust Smoke
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.moveTo(685, 360);
+      ctx.lineTo(840, 360);
+      ctx.lineTo(820, 384);
+      ctx.lineTo(700, 384);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(745, 330, 28, 30);
+
+      ctx.fillStyle = 'rgba(71, 85, 105, 0.65)';
+      ctx.beginPath();
+      ctx.arc(765, 314, 15, 0, Math.PI * 2);
+      ctx.arc(788, 298, 20, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (speciesId === 'fish') {
+    const sea = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+    sea.addColorStop(0, damaged ? '#154e63' : '#0284c7');
+    sea.addColorStop(0.55, damaged ? '#0f293a' : '#0369a1');
+    sea.addColorStop(1, '#04182b');
+    ctx.fillStyle = sea;
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    if (!damaged) {
+      for (let b = 0; b < 3; b++) {
+        const bg = ctx.createLinearGradient(0, 0, 0, 450);
+        bg.addColorStop(0, 'rgba(186, 230, 253, 0.26)');
+        bg.addColorStop(1, 'rgba(186, 230, 253, 0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        ctx.moveTo(160 + b * 240, 0);
+        ctx.lineTo(275 + b * 240, 0);
+        ctx.lineTo(415 + b * 240, 470);
+        ctx.lineTo(80 + b * 240, 470);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Sandy ocean bed
+    ctx.fillStyle = damaged ? '#1e293b' : '#0c3559';
+    ctx.beginPath();
+    ctx.moveTo(0, 435);
+    ctx.quadraticCurveTo(480, 400, LOGICAL_W, 435);
+    ctx.lineTo(LOGICAL_W, LOGICAL_H);
+    ctx.lineTo(0, LOGICAL_H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Branched Corals (Vibrant vs Bleached White)
+    const drawCoralCluster = (cx, cy, healthyColor) => {
+      ctx.fillStyle = damaged ? '#e2e8f0' : healthyColor;
+      ctx.beginPath();
+      ctx.arc(cx - 34, cy - 22, 24, Math.PI, 0);
+      ctx.arc(cx, cy - 44, 29, Math.PI, 0);
+      ctx.arc(cx + 36, cy - 24, 24, Math.PI, 0);
+      ctx.lineTo(cx + 56, cy + 26);
+      ctx.lineTo(cx - 56, cy + 26);
+      ctx.closePath();
+      ctx.fill();
+    };
+    drawCoralCluster(145, 430, '#f43f5e');
+    drawCoralCluster(815, 435, '#fb923c');
+
+    if (damaged) {
+      // Toxic chemical runoff cloud
+      const tox = ctx.createRadialGradient(845, 120, 15, 800, 155, 240);
+      tox.addColorStop(0, 'rgba(132, 204, 22, 0.78)');
+      tox.addColorStop(0.5, 'rgba(77, 124, 15, 0.48)');
+      tox.addColorStop(1, 'rgba(77, 124, 15, 0)');
+      ctx.fillStyle = tox;
+      ctx.fillRect(530, 0, 430, 370);
+
+      // Trawler fishing net
+      ctx.strokeStyle = 'rgba(241, 245, 249, 0.75)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(0, 20);
+      ctx.quadraticCurveTo(225, 165, 265, 350);
+      ctx.quadraticCurveTo(130, 370, 0, 295);
+      ctx.stroke();
+      for (let g = 1; g <= 6; g++) {
+        ctx.beginPath();
+        ctx.moveTo(0, g * 45);
+        ctx.lineTo(g * 39, g * 52);
+        ctx.stroke();
+      }
+
+      // Floating plastic bottles & bags
+      [
+        { x: 215, y: 125, rot: 0.4 },
+        { x: 695, y: 215, rot: -0.5 },
+        { x: 755, y: 315, rot: 0.2 }
+      ].forEach(pl => {
+        ctx.save();
+        ctx.translate(pl.x, pl.y + Math.sin(now * 0.003 + pl.x) * 6);
+        ctx.rotate(pl.rot);
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.8)';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-16, -8, 32, 16, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(16, -4, 6, 8);
+        ctx.restore();
+      });
+    } else {
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.6)';
+      state.particles.slice(0, 16).forEach((p, idx) => {
+        const by = 440 - ((now * 0.05 + idx * 35) % 420);
+        const bx = 90 + (idx * 63) % 800 + Math.sin(now * 0.004 + idx) * 8;
+        ctx.beginPath();
+        ctx.arc(bx, by, p.r + 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+  } else if (speciesId === 'amphibian') {
+    const fSky = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+    fSky.addColorStop(0, damaged ? '#291d18' : '#053b2c');
+    fSky.addColorStop(0.6, damaged ? '#45271a' : '#065f46');
+    fSky.addColorStop(1, damaged ? '#1c1917' : '#022c22');
+    ctx.fillStyle = fSky;
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    if (!damaged) {
+      ctx.fillStyle = '#3f2312';
+      ctx.fillRect(65, 0, 64, LOGICAL_H);
+      ctx.fillRect(830, 0, 68, LOGICAL_H);
+
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.arc(120, 65, 165, 0, Math.PI * 2);
+      ctx.arc(480, 30, 195, 0, Math.PI * 2);
+      ctx.arc(850, 75, 175, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(250, 0);
+      ctx.quadraticCurveTo(280, 150, 235, 290);
+      ctx.moveTo(720, 0);
+      ctx.quadraticCurveTo(690, 160, 735, 300);
+      ctx.stroke();
+
+      // Mossy branch perch
+      ctx.fillStyle = '#4d2c18';
+      ctx.beginPath();
+      ctx.moveTo(190, 412);
+      ctx.quadraticCurveTo(480, 362, 780, 418);
+      ctx.lineTo(780, 464);
+      ctx.quadraticCurveTo(480, 408, 190, 458);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // Deforestation smoke haze, sawed tree stumps & toxic polluted stream
+      ctx.fillStyle = 'rgba(120, 113, 108, 0.38)';
+      ctx.beginPath();
+      ctx.arc(210, 110, 115, 0, Math.PI * 2);
+      ctx.arc(740, 95, 135, 0, Math.PI * 2);
+      ctx.fill();
+
+      [
+        { x: 120, y: 352, w: 84 },
+        { x: 785, y: 342, w: 96 }
+      ].forEach(st => {
+        ctx.fillStyle = '#5c3419';
+        ctx.fillRect(st.x - st.w / 2, st.y, st.w, 190);
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.ellipse(st.x, st.y, st.w / 2, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Toxic chemical barrels & polluted stream
+      ctx.fillStyle = '#991b1b';
+      ctx.beginPath();
+      ctx.roundRect(215, 375, 42, 58, 6);
+      ctx.fill();
+
+      ctx.fillStyle = '#3b2618';
+      ctx.fillRect(0, 436, LOGICAL_W, 104);
+      ctx.fillStyle = '#84cc16';
+      ctx.beginPath();
+      ctx.ellipse(480, 484, 430, 28, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    // Hot Desert
+    const dSky = ctx.createLinearGradient(0, 0, 0, 390);
+    dSky.addColorStop(0, '#7c2d12');
+    dSky.addColorStop(0.55, '#ea580c');
+    dSky.addColorStop(1, '#fde047');
+    ctx.fillStyle = dSky;
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(800, 95, 48, 0, Math.PI * 2);
+    ctx.fill();
+
+    const d1 = ctx.createLinearGradient(0, 285, 0, LOGICAL_H);
+    d1.addColorStop(0, '#f59e0b');
+    d1.addColorStop(1, '#78350f');
+    ctx.fillStyle = d1;
+    ctx.beginPath();
+    ctx.moveTo(0, 362);
+    ctx.quadraticCurveTo(280, 275, 560, 372);
+    ctx.quadraticCurveTo(780, 428, LOGICAL_W, 342);
+    ctx.lineTo(LOGICAL_W, LOGICAL_H);
+    ctx.lineTo(0, LOGICAL_H);
+    ctx.closePath();
+    ctx.fill();
+
+    const d2 = ctx.createLinearGradient(0, 358, 0, LOGICAL_H);
+    d2.addColorStop(0, '#fbbf24');
+    d2.addColorStop(1, '#b45309');
+    ctx.fillStyle = d2;
+    ctx.beginPath();
+    ctx.moveTo(0, 412);
+    ctx.quadraticCurveTo(420, 352, 760, 422);
+    ctx.lineTo(LOGICAL_W, 402);
+    ctx.lineTo(LOGICAL_W, LOGICAL_H);
+    ctx.lineTo(0, LOGICAL_H);
+    ctx.closePath();
+    ctx.fill();
+
+    if (!damaged) {
+      ctx.fillStyle = '#15803d';
+      ctx.beginPath();
+      ctx.roundRect(135, 245, 24, 148, 12);
+      ctx.fill();
+      ctx.strokeStyle = '#15803d';
+      ctx.lineWidth = 15;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(135, 302);
+      ctx.lineTo(108, 302);
+      ctx.lineTo(108, 265);
+      ctx.moveTo(159, 286);
+      ctx.lineTo(186, 286);
+      ctx.lineTo(186, 252);
+      ctx.stroke();
+    } else {
+      // Poaching traps/cages, off-road tire tracks & mining scars
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(110, 315, 124, 84);
+      for (let bar = 1; bar < 6; bar++) {
+        ctx.beginPath();
+        ctx.moveTo(110 + bar * 20.6, 315);
+        ctx.lineTo(110 + bar * 20.6, 399);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#991b1b';
+      ctx.beginPath();
+      ctx.roundRect(745, 352, 48, 66, 6);
+      ctx.fill();
+      ctx.fillStyle = '#84cc16';
+      ctx.beginPath();
+      ctx.ellipse(735, 420, 48, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function drawOrganism(cx, cy, scale, speciesId, isXray, now) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  const bob = Math.sin(now * 0.0035) * 3;
+  ctx.translate(0, bob);
+
+  if (speciesId === 'mammal') {
+    if (!isXray) {
+      ctx.fillStyle = 'rgba(2, 132, 199, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(0, 112, 132, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = isXray ? 'rgba(14, 116, 144, 0.35)' : '#cbd5e1';
+    ctx.beginPath();
+    ctx.roundRect(-86, 38, 36, 68, 16);
+    ctx.roundRect(40, 38, 36, 68, 16);
+    ctx.fill();
+
+    const furGrad = ctx.createRadialGradient(-20, -10, 12, 0, 15, 120);
+    furGrad.addColorStop(0, '#ffffff');
+    furGrad.addColorStop(0.7, '#e2e8f0');
+    furGrad.addColorStop(1, '#94a3b8');
+    ctx.fillStyle = isXray ? 'rgba(8, 51, 68, 0.45)' : furGrad;
+    ctx.strokeStyle = isXray ? '#22d3ee' : '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(-10, 16, 114, 68, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isXray ? 'rgba(14, 116, 144, 0.35)' : furGrad;
+    ctx.beginPath();
+    ctx.roundRect(-58, 44, 38, 70, 17);
+    ctx.roundRect(54, 44, 38, 70, 17);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(102, -24, 44, 0, Math.PI * 2);
+    ctx.arc(80, -62, 13, 0, Math.PI * 2);
+    ctx.arc(116, -60, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isXray ? 'rgba(14, 116, 144, 0.35)' : '#f8fafc';
+    ctx.beginPath();
+    ctx.ellipse(136, -15, 23, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(152, -19, 7.5, 0, Math.PI * 2);
+    ctx.arc(112, -32, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (isXray) {
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([10, 6]);
+      ctx.beginPath();
+      ctx.ellipse(-10, 16, 100, 54, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = '#67e8f9';
+      ctx.fillStyle = '#a5f3fc';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(104, -24, 29, 21, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let vx = -88; vx <= 58; vx += 20) {
+        ctx.beginPath();
+        ctx.roundRect(vx, -15, 14, 14, 4);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(vx + 7, -1);
+        ctx.quadraticCurveTo(vx + 2, 34, vx + 16, 44);
+        ctx.stroke();
+      }
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(72, 36);
+      ctx.lineTo(72, 102);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(74, 105, 19, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (speciesId === 'bird') {
+    ctx.fillStyle = isXray ? 'rgba(8, 51, 68, 0.45)' : '#0f172a';
+    ctx.strokeStyle = isXray ? '#22d3ee' : '#1e293b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 62, 102, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    if (!isXray) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(11, 18, 43, 80, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(14, -60);
+      ctx.quadraticCurveTo(46, -44, 38, -15);
+      ctx.quadraticCurveTo(18, -22, 14, -60);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = isXray ? 'rgba(8, 51, 68, 0.45)' : '#0f172a';
+    ctx.beginPath();
+    ctx.arc(8, -88, 34, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.moveTo(36, -96);
+    ctx.lineTo(82, -85);
+    ctx.lineTo(36, -77);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(19, -94, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(20, -94, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(-14, 16);
+    ctx.rotate(0.22);
+    ctx.fillStyle = isXray ? 'rgba(14, 116, 144, 0.35)' : '#1e293b';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 19, 68, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (isXray) {
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 11, 56, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    if (isXray) {
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([9, 6]);
+      ctx.beginPath();
+      ctx.ellipse(0, 14, 50, 86, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#a5f3fc';
+      for (let vy = -58; vy <= 52; vy += 18) {
+        ctx.beginPath();
+        ctx.roundRect(-12, vy, 13, 12, 3);
+        ctx.fill();
+      }
+    }
+  } else if (speciesId === 'fish') {
+    ctx.fillStyle = isXray ? 'rgba(14, 116, 144, 0.4)' : '#fb923c';
+    ctx.strokeStyle = isXray ? '#22d3ee' : '#0f172a';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-48, -48);
+    ctx.quadraticCurveTo(0, -102, 45, -46);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(-98, 0);
+    ctx.lineTo(-154, -48);
+    ctx.quadraticCurveTo(-138, 0, -154, 48);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    const fg = ctx.createLinearGradient(0, -56, 0, 56);
+    fg.addColorStop(0, '#fb923c');
+    fg.addColorStop(0.5, '#ea580c');
+    fg.addColorStop(1, '#9a3412');
+    ctx.fillStyle = isXray ? 'rgba(8, 51, 68, 0.45)' : fg;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 108, 58, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    if (!isXray) {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(-40, -53);
+      ctx.quadraticCurveTo(-28, 0, -40, 53);
+      ctx.lineTo(-18, 56);
+      ctx.quadraticCurveTo(-6, 0, -18, -56);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(26, -54);
+      ctx.quadraticCurveTo(36, 0, 26, 54);
+      ctx.lineTo(46, 50);
+      ctx.quadraticCurveTo(56, 0, 46, -50);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(72, -11, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(74, -11, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#a5f3fc';
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 2.5;
+      for (let vx = -74; vx <= 52; vx += 20) {
+        ctx.beginPath();
+        ctx.roundRect(vx, -6, 13, 12, 3);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(vx + 6, -36);
+        ctx.lineTo(vx + 6, 36);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(50, -26);
+      ctx.quadraticCurveTo(68, 0, 50, 26);
+      ctx.stroke();
+    }
+  } else if (speciesId === 'amphibian') {
+    ctx.strokeStyle = isXray ? '#22d3ee' : '#15803d';
+    ctx.lineWidth = 19;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-48, 26);
+    ctx.quadraticCurveTo(-102, 38, -82, 80);
+    ctx.lineTo(-44, 82);
+    ctx.stroke();
+
+    ctx.lineWidth = 15;
+    ctx.beginPath();
+    ctx.moveTo(50, 26);
+    ctx.lineTo(78, 82);
+    ctx.stroke();
+
+    const frogG = ctx.createRadialGradient(-10, -10, 10, 0, 8, 95);
+    frogG.addColorStop(0, '#86efac');
+    frogG.addColorStop(0.65, '#22c55e');
+    frogG.addColorStop(1, '#15803d');
+    ctx.fillStyle = isXray ? 'rgba(8, 51, 68, 0.45)' : frogG;
+    ctx.strokeStyle = isXray ? '#22d3ee' : '#14532d';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 86, 55, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    if (!isXray) {
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath();
+      ctx.arc(-44, 84, 11, 0, Math.PI * 2);
+      ctx.arc(78, 84, 11, 0, Math.PI * 2);
+      ctx.arc(94, 80, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(34, -40, 19, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.ellipse(36, -40, 4.5, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#a5f3fc';
+      for (let vx = -48; vx <= 26; vx += 18) {
+        ctx.beginPath();
+        ctx.roundRect(vx, -12, 12, 12, 3);
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(78, 84, 12, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  } else {
+    ctx.strokeStyle = isXray ? '#22d3ee' : '#b45309';
+    ctx.lineWidth = 17;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-88, 8);
+    ctx.quadraticCurveTo(-165, -28, -188, 20);
+    ctx.stroke();
+
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.moveTo(-48, 22);
+    ctx.lineTo(-70, 72);
+    ctx.moveTo(52, 22);
+    ctx.lineTo(72, 72);
+    ctx.stroke();
+
+    const lizG = ctx.createLinearGradient(0, -35, 0, 40);
+    lizG.addColorStop(0, '#fcd34d');
+    lizG.addColorStop(0.55, '#d97706');
+    lizG.addColorStop(1, '#78350f');
+    ctx.fillStyle = isXray ? 'rgba(8, 51, 68, 0.45)' : lizG;
+    ctx.strokeStyle = isXray ? '#22d3ee' : '#78350f';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 4, 96, 38, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.ellipse(102, -4, 38, 25, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    if (!isXray) {
+      ctx.fillStyle = '#78350f';
+      for (let sx = -55; sx <= 55; sx += 26) {
+        ctx.beginPath();
+        ctx.arc(sx, -8, 5.5, 0, Math.PI * 2);
+        ctx.arc(sx + 12, 8, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(114, -10, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#a5f3fc';
+      for (let vx = -68; vx <= 58; vx += 20) {
+        ctx.beginPath();
+        ctx.roundRect(vx, -6, 13, 12, 3);
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(66, 76);
+      ctx.lineTo(82, 80);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function drawPlant(cx, cy, plantKey) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = '#5c3419';
+  ctx.beginPath();
+  ctx.roundRect(-55, 25, 110, 24, 6);
+  ctx.fill();
+
+  if (plantKey === 'moss') {
+    for (let m = 0; m < 6; m++) {
+      ctx.fillStyle = m % 2 === 0 ? '#22c55e' : '#16a34a';
+      ctx.beginPath();
+      ctx.arc(-38 + m * 15, 20 - (m % 2) * 5, 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (plantKey === 'fern') {
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(0, 25);
+    ctx.quadraticCurveTo(-28, -48, -72, -68);
+    ctx.moveTo(0, 25);
+    ctx.quadraticCurveTo(28, -48, 72, -68);
+    ctx.moveTo(0, 25);
+    ctx.lineTo(0, -88);
+    ctx.stroke();
+  } else if (plantKey === 'pine') {
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(-8, -35, 16, 60);
+    ctx.fillStyle = '#15803d';
+    ctx.beginPath();
+    ctx.moveTo(0, -108);
+    ctx.lineTo(-56, -24);
+    ctx.lineTo(56, -24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#16a34a';
+    ctx.beginPath();
+    ctx.moveTo(0, -138);
+    ctx.lineTo(-44, -65);
+    ctx.lineTo(44, -65);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(0, 25);
+    ctx.lineTo(0, -78);
+    ctx.stroke();
+
+    for (let p = 0; p < 6; p++) {
+      const ang = (p / 6) * Math.PI * 2;
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(Math.cos(ang) * 19, -84 + Math.sin(ang) * 19, 13, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(0, -84, 11, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawFrame(now = 0) {
+  ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+  const sp = SPECIES_DB[state.selectedSpeciesKey];
+
+  if (state.stage === 1) {
+    const bg = ctx.createLinearGradient(0, 0, 0, LOGICAL_H);
+    bg.addColorStop(0, '#071324');
+    bg.addColorStop(1, '#0c2633');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    ctx.fillStyle = '#34d399';
+    ctx.font = '800 14px Inter, sans-serif';
+    ctx.fillText('SPECIMEN X-RAY BACKBONE SCAN', 36, 40);
+    ctx.fillStyle = '#22d3ee';
+    ctx.fillText('COMPANION PLANT', 685, 40);
+
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(645, 52);
+    ctx.lineTo(645, 495);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    drawOrganism(330, 275, 1.15, sp.id, false, now);
+    drawOrganism(330, 275, 1.15, sp.id, true, now);
+    drawPlant(800, 355, state.selectedPlantKey);
+  } else if (state.stage === 2) {
+    drawHabitat(sp.id, false, now);
+    drawOrganism(480, 280, 1.15, sp.id, false, now);
+
+    // Circular Clipped X-Ray Bio-Scanner Lens
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(state.scannerX, state.scannerY, 98, 0, Math.PI * 2);
+    ctx.clip();
+
+    ctx.fillStyle = '#031521';
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    drawOrganism(480, 280, 1.15, sp.id, true, now);
+    ctx.restore();
+
+    // Pulsing Anatomical Target Hotspots
+    sp.hotspots.forEach((h, idx) => {
+      const done = !!state.scannedZones[h.id];
+      const pulse = 20 + Math.sin(now * 0.006 + idx) * 5;
+      ctx.strokeStyle = done ? '#34d399' : '#22d3ee';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, pulse, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = done ? '#34d399' : '#facc15';
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 8, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.strokeStyle = '#22d3ee';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(state.scannerX, state.scannerY, 98, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = '#083344';
+    ctx.beginPath();
+    ctx.roundRect(state.scannerX - 60, state.scannerY - 116, 120, 22, 8);
+    ctx.fill();
+    ctx.fillStyle = '#67e8f9';
+    ctx.font = '800 10.5px Inter, sans-serif';
+    ctx.fillText('X-RAY BIO-SCANNER', state.scannerX - 50, state.scannerY - 101);
+  } else if (state.stage === 3) {
+    drawHabitat(sp.id, true, now);
+    drawOrganism(480, 285, 1.1, sp.id, false, now);
+
+    ctx.fillStyle = 'rgba(127, 29, 29, 0.92)';
+    ctx.strokeStyle = '#fb7185';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(24, 20, 660, 38, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#fecdd3';
+    ctx.font = '800 13px Inter, sans-serif';
+    ctx.fillText(`⚠️ ${sp.threatLabel}`, 40, 44);
+  } else if (state.stage === 4) {
+    const restored = state.habitatRestored;
+    drawHabitat(sp.id, !restored, now);
+    drawOrganism(restored ? 420 : 480, 285, 1.1, sp.id, false, now);
+
+    if (restored) {
+      drawOrganism(655, 330, 0.65, sp.id, false, now + 350);
+      drawPlant(220, 355, state.selectedPlantKey);
+
+      ctx.fillStyle = 'rgba(6, 78, 59, 0.92)';
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(24, 20, 580, 38, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#a7f3d0';
+      ctx.font = '800 13.5px Inter, sans-serif';
+      ctx.fillText(`✓ PROTECTED RESERVE: ${sp.habitat.toUpperCase()} RESTORED`, 40, 44);
+    }
+  }
+
+  requestAnimationFrame(drawFrame);
+}
+
+window.onload = function () {
+  resizeRetinaCanvas();
+  setStage(1);
+  drawFrame();
+};
+</script>
+</body>
+</html>
